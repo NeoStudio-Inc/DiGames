@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="{{ request.url() === '/developers' || request.url() === '/' ? 'uk' : 'en' }}" data-theme="{{ request.plainCookie('app_theme', { defaultValue: 'light', encoded: false }) }}">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title data-inertia>
+      {{ request.url() === '/developers' ? 'Дігеймс для розробників' : request.url() === '/' ? 'Дігеймс · Ігри, застосунки та цифрові товари' : 'AdonisJS' }}
+    </title>
+    @if(request.url() === '/developers')
+      <meta data-inertia="description" name="description" content="Створюйте магазини для ігор та застосунків, продавайте цифрові товари й підписки та автоматизуйте видачу покупок з Дігеймс." />
+      <meta data-inertia="og:title" property="og:title" content="Дігеймс для розробників" />
+      <meta data-inertia="og:description" property="og:description" content="Магазини, підписки та ліцензії для ігор і застосунків." />
+      <meta data-inertia="og:type" property="og:type" content="website" />
+      <meta data-inertia="og:locale" property="og:locale" content="uk_UA" />
+    @endif
+    @if(request.url() === '/')
+      <meta data-inertia="description" name="description" content="Знаходьте ігри й застосунки, відкривайте цифрові товари, підписки та новини від розробників." />
+      <meta data-inertia="og:title" property="og:title" content="Дігеймс · Ігри та застосунки" />
+      <meta data-inertia="og:description" property="og:description" content="Знаходьте ігри й застосунки, відкривайте цифрові товари, підписки та новини від розробників." />
+      <meta data-inertia="og:type" property="og:type" content="website" />
+      <meta data-inertia="og:locale" property="og:locale" content="uk_UA" />
+      <meta data-inertia="og:image" property="og:image" content="/covers/cover-1.jpg" />
+    @endif
+
+    @viteReactRefresh()
+    @vite(['inertia/app.tsx'])
+    @inertiaHead()
+    @stack('dumper')
+  </head>
+
+  <body>
+    @inertia()
+  </body>
+
+</html>
