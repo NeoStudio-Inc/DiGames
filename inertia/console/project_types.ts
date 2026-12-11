@@ -30,6 +30,9 @@ export type Project = Omit<PublicProject, 'metadata'> & {
   status: ProjectStatus
   version: number
   updatedAt: string
+  publishedAt: string | null
+  publishedSlug: string | null
+  hasUnpublishedChanges: boolean
   metadata: ProjectMetadata
 }
 
@@ -47,6 +50,8 @@ export type ModerationReview = Review & {
   owner: string
   reviewer: string | null
   ownProject: boolean
+  isUpdate: boolean
+  publishedSlug: string | null
 }
 
 export const statusLabels = {
@@ -60,4 +65,4 @@ export const statusLabels = {
 } as const
 
 export const kindLabels = { game: 'Гра', app: 'Застосунок' }
-export const inProgress = 'В реализации'
+export const inProgress = 'В розробці'

@@ -73,7 +73,7 @@ export function validateProjectCatalog(
 
 export const transitionProjectValidator = vine.create({
   version: version(),
-  action: vine.enum(['submit', 'withdraw', 'unpublish'] as const),
+  action: vine.enum(['submit', 'withdraw', 'unpublish', 'discard'] as const),
 })
 export const moderateProjectValidator = vine.create({
   decision: vine.enum(reviewDecisions),

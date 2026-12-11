@@ -1,13 +1,12 @@
 import { BaseModel, belongsTo, column } from '@adonisjs/lucid/orm'
 import type { BelongsTo } from '@adonisjs/lucid/types/relations'
 import type { DateTime } from 'luxon'
-import Project, { jsonColumn } from '#models/project'
+import Project, { jsonColumn, type ProjectSnapshot } from '#models/project'
 import User from '#models/user'
 
 export const reviewDecisions = ['approved', 'changes_requested', 'rejected'] as const
 export const reviewStatuses = ['pending', ...reviewDecisions, 'withdrawn'] as const
 export type ReviewStatus = (typeof reviewStatuses)[number]
-type Snapshot = ReturnType<Project['snapshot']>
 
 export default class ProjectReview extends BaseModel {
   @column({ isPrimary: true })
@@ -28,8 +27,11 @@ export default class ProjectReview extends BaseModel {
   @column()
   declare status: ReviewStatus
 
-  @column({ prepare: (value: Snapshot) => JSON.stringify(value), consume: jsonColumn<Snapshot> })
-  declare snapshot: Snapshot
+  @column({
+    prepare: (value: ProjectSnapshot) => JSON.stringify(value),
+    consume: jsonColumn<ProjectSnapshot>,
+  })
+  declare snapshot: ProjectSnapshot
 
   @column()
   declare reason: string | null
@@ -57,6 +59,8 @@ export default class ProjectReview extends BaseModel {
       snapshot: this.snapshot,
       owner: this.project.owner.fullName || this.project.owner.email,
       reviewer: this.reviewer ? this.reviewer.fullName || this.reviewer.email : null,
+      isUpdate: !!this.project.publishedAt,
+      publishedSlug: this.project.publishedSlug,
     }
   }
 }

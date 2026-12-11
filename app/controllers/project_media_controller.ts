@@ -1,32 +1,27 @@
 import { randomUUID } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { mkdir, rm, stat } from 'node:fs/promises'
-import { homedir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
 import type { HttpContext } from '@adonisjs/core/http'
-import app from '@adonisjs/core/services/app'
 import db from '@adonisjs/lucid/services/db'
 import { fileTypeFromFile } from 'file-type'
 import { DateTime } from 'luxon'
-import env from '#start/env'
 import Project, {
   editableProjectStatuses,
   projectMediaUrls,
   type ProjectMetadata,
 } from '#models/project'
-import ProjectReview from '#models/project_review'
+import {
+  cleanupSupersededProjectMedia,
+  mediaFilenamePattern,
+  mediaRoot,
+  projectMediaUrl,
+  reviewedProjectMedia,
+} from '#services/project_media'
 
 const fields = ['iconUrl', 'coverUrl', 'bannerUrl', 'screenshotUrls', 'trailerUrl'] as const
 const images = ['jpg', 'png', 'webp', 'gif']
 const videos = ['mp4', 'webm']
-const filenamePattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.(jpg|png|webp|gif|mp4|webm)$/
-const mediaRoot = resolve(
-  env.get('PROJECT_MEDIA_ROOT') ||
-    (app.inProduction
-      ? join(homedir(), '.local', 'share', 'di-games', 'project-media')
-      : app.tmpPath('project-media'))
-)
-const mediaUrl = (id: number, name: string) => `/project-media/${id}/${name}`
 const editorUrl = (id: number) => `/developers/console/projects/${id}/media`
 
 function getRange(header: string, size: number) {
@@ -37,17 +32,6 @@ function getRange(header: string, size: number) {
   return Number.isSafeInteger(start) && start >= 0 && start <= end && end < size
     ? { start, end }
     : null
-}
-
-async function reviewed(projectId: number, url: string) {
-  const query = ProjectReview.query().select('snapshot').where('projectId', projectId)
-  // JSON serialization differs between database engines. Compare the stored asset references.
-  for (let offset = 0; ; offset += 50) {
-    const reviews = await query.clone().orderBy('id', 'desc').offset(offset).limit(50)
-    if (reviews.some((review) => projectMediaUrls(review.snapshot.metadata).includes(url)))
-      return true
-    if (reviews.length < 50) return false
-  }
 }
 
 export default class ProjectMediaController {
@@ -101,7 +85,7 @@ export default class ProjectMediaController {
       added = randomUUID() + '.' + detected.ext
       await mkdir(directory, { recursive: true, mode: 0o700 })
       await file.move(directory, { name: added, overwrite: false })
-      const url = mediaUrl(project.id, added)
+      const url = projectMediaUrl(project.id, added)
       if (field === 'screenshotUrls') metadata.screenshotUrls = [...metadata.screenshotUrls, url]
       else {
         removed = metadata[field]
@@ -125,23 +109,26 @@ export default class ProjectMediaController {
       if (added) await rm(join(directory, added), { force: true })
       return invalid('Проєкт змінився. Перевірте його стан і спробуйте ще раз.')
     }
-    const prefix = mediaUrl(project.id, '')
-    if (removed?.startsWith(prefix) && !projectMediaUrls(metadata).includes(removed)) {
-      const previousName = removed.slice(prefix.length)
-      if (filenamePattern.test(previousName) && !(await reviewed(project.id, removed))) {
-        await rm(join(directory, previousName), { force: true }).catch((error) =>
-          logger.warn(
-            { err: error, projectId: project.id },
-            'Could not remove superseded project media'
-          )
-        )
-      }
-    }
-    session.flash('success', upload ? 'Файл завантажено.' : 'Файл прибрано з проєкту.')
+    const activeUrls = [
+      ...projectMediaUrls(metadata),
+      ...(project.publishedSnapshot ? projectMediaUrls(project.publishedSnapshot.metadata) : []),
+    ]
+    await cleanupSupersededProjectMedia(project.id, [removed], activeUrls, logger)
+    session.flash(
+      'success',
+      project.publishedAt
+        ? upload
+          ? 'Файл завантажено у чернетку. Опублікована версія не змінилася.'
+          : 'Файл прибрано з чернетки. Опублікована версія не змінилася.'
+        : upload
+          ? 'Файл завантажено.'
+          : 'Файл прибрано з проєкту.'
+    )
     return redirect()
   }
 
   private saveMedia(project: Project, metadata: ProjectMetadata) {
+    const nextStatus = project.nextEditableStatus({ ...project.snapshot(), metadata })
     return db
       .from('projects')
       .where('id', project.id)
@@ -149,6 +136,7 @@ export default class ProjectMediaController {
       .whereIn('status', editableProjectStatuses)
       .update({
         metadata: JSON.stringify(metadata),
+        status: nextStatus,
         version: project.version + 1,
         updated_at: DateTime.utc().toSQL({ includeOffset: false }),
       })
@@ -165,15 +153,20 @@ export default class ProjectMediaController {
   async show({ auth, params, request, response }: HttpContext) {
     response.header('Cache-Control', 'private, no-store')
     const name = String(params.filename)
-    if (!filenamePattern.test(name)) return response.notFound()
+    if (!mediaFilenamePattern.test(name)) return response.notFound()
     const project = await Project.find(params.id)
     if (!project) return response.notFound()
-    const url = mediaUrl(project.id, name)
-    const attached = projectMediaUrls(project.metadata).includes(url)
+    const url = projectMediaUrl(project.id, name)
+    const inDraft = projectMediaUrls(project.metadata).includes(url)
+    const inPublished =
+      !!project.publishedAt &&
+      !!project.publishedSnapshot &&
+      projectMediaUrls(project.publishedSnapshot.metadata).includes(url)
     const owner = auth.user?.id === project.ownerId
     if (
-      !(attached && (owner || project.status === 'published')) &&
-      !((owner || auth.user?.isModerator) && (await reviewed(project.id, url)))
+      !inPublished &&
+      !(owner && inDraft) &&
+      !((owner || auth.user?.isModerator) && (await reviewedProjectMedia(project.id, url)))
     ) {
       return response.notFound()
     }

@@ -90,7 +90,7 @@ export function ReviewMedia({ metadata }: { metadata: ProjectMetadata }) {
 }
 
 export function ProjectMedia({ project }: { project: Project }) {
-  const locked = project.status === 'pending' || project.status === 'published'
+  const locked = project.status === 'pending'
   const [tab, setTab] = useState('images')
   const [busy, setBusy] = useState<Field>()
   const [progress, setProgress] = useState<number>()
@@ -184,13 +184,28 @@ export function ProjectMedia({ project }: { project: Project }) {
       <Heading title="Медіафайли" subtitle="Іконка, обкладинка, банер, скриншоти та трейлер">
         <ActionLink href={projectHref(project.id, 'store')}>Інформація про проєкт</ActionLink>
       </Heading>
-      {locked && (
+      {locked ? (
         <Alert
           type="info"
           showIcon
-          message="Файли можна змінювати у чернетці."
+          message={
+            project.publishedAt
+              ? 'Оновлення перебуває на модерації. Опубліковані файли залишаються у вітрині. Щоб змінити медіафайли чернетки, відкличте заявку.'
+              : 'Файли не можна змінювати під час модерації. Відкличте заявку, щоб редагувати медіа.'
+          }
           action={<ActionLink href={projectHref(project.id, 'publication')}>Публікація</ActionLink>}
         />
+      ) : (
+        project.publishedAt && (
+          <Alert
+            type="info"
+            showIcon
+            message="Проєкт опубліковано у вітрині. Зміни медіафайлів стосуються лише чернетки без зняття з публікації."
+            action={
+              <ActionLink href={projectHref(project.id, 'publication')}>Публікація</ActionLink>
+            }
+          />
+        )
       )}
       {error && <Alert type="error" showIcon message={error} />}
       {progress !== undefined && <Progress percent={progress} status="active" />}

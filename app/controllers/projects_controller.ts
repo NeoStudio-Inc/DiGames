@@ -3,8 +3,15 @@ import { isDeepStrictEqual } from 'node:util'
 import type { HttpContext } from '@adonisjs/core/http'
 import db from '@adonisjs/lucid/services/db'
 import { DateTime } from 'luxon'
-import Project, { editableProjectStatuses, type ProjectMetadata } from '#models/project'
+import Project, {
+  editableProjectStatuses,
+  projectMediaUrls,
+  submittableProjectStatuses,
+  type ProjectMetadata,
+  type ProjectSnapshot,
+} from '#models/project'
 import ProjectReview from '#models/project_review'
+import { cleanupSupersededProjectMedia } from '#services/project_media'
 import {
   createProjectValidator,
   projectMessages,
@@ -62,6 +69,25 @@ function duplicateSlug(error: unknown) {
   )
 }
 
+function publishedColumns(snapshot: ProjectSnapshot) {
+  return {
+    published_name: snapshot.name,
+    published_slug: snapshot.slug,
+    published_kind: snapshot.kind,
+    published_snapshot: JSON.stringify(snapshot),
+  }
+}
+
+function clearedPublishedColumns() {
+  return {
+    published_at: null,
+    published_name: null,
+    published_slug: null,
+    published_kind: null,
+    published_snapshot: null,
+  }
+}
+
 export default class ProjectsController {
   async console({ auth, inertia, params }: HttpContext) {
     const owner = auth.getUserOrFail()
@@ -117,6 +143,16 @@ export default class ProjectsController {
     const input = await request.validateUsing(updateProjectValidator, { messagesProvider })
     validateProjectCatalog(input, project)
     const data = projectData(input, project.metadata)
+    const conflict = await db
+      .from('projects')
+      .whereNot('id', project.id)
+      .where((query) => query.where('slug', data.slug).orWhere('published_slug', data.slug))
+      .first()
+    if (conflict) {
+      session.flash('error', 'Цю адресу вже зайнято. Виберіть іншу.')
+      return response.redirect().toPath(`${projectsPath}/${project.id}/store`)
+    }
+    const nextStatus = project.nextEditableStatus(data)
     try {
       const changed =
         input.version === project.version &&
@@ -130,6 +166,7 @@ export default class ProjectsController {
             slug: data.slug,
             kind: data.kind,
             metadata: JSON.stringify(data.metadata),
+            status: nextStatus,
             version: input.version + 1,
             updated_at: DateTime.utc().toSQL({ includeOffset: false }),
           }))
@@ -139,7 +176,12 @@ export default class ProjectsController {
           'Проєкт змінився або заблокований для редагування. Спробуйте ще раз.'
         )
       } else {
-        session.flash('success', 'Інформацію про проєкт збережено.')
+        session.flash(
+          'success',
+          project.publishedAt && nextStatus !== 'published'
+            ? 'Зміни збережено у чернетку. Опублікована версія у вітрині не змінилася.'
+            : 'Інформацію про проєкт збережено.'
+        )
       }
     } catch (error) {
       if (!duplicateSlug(error)) throw error
@@ -148,7 +190,7 @@ export default class ProjectsController {
     return response.redirect().toPath(`${projectsPath}/${project.id}/store`)
   }
 
-  async transition({ auth, params, request, response, session }: HttpContext) {
+  async transition({ auth, logger, params, request, response, session }: HttpContext) {
     const owner = auth.getUserOrFail()
     const project = await Project.query()
       .where('id', params.id)
@@ -163,7 +205,10 @@ export default class ProjectsController {
             .orderBy('id', 'desc')
             .limit(1)
         : []
-    const republish = canRepublish(project, reviews)
+    const matchesLive =
+      project.publishedSnapshot !== null &&
+      isDeepStrictEqual(project.publishedSnapshot, project.snapshot())
+    const republish = matchesLive || canRepublish(project, reviews)
     const { summary, description, studio, category } = project.metadata
     if (
       action === 'submit' &&
@@ -173,49 +218,117 @@ export default class ProjectsController {
       session.flash('error', 'Заповніть інформацію про проєкт перед надсиланням на модерацію.')
       return response.redirect().toPath(`${projectsPath}/${project.id}/publication`)
     }
-    const expected = {
-      submit: editableProjectStatuses,
-      withdraw: ['pending'],
-      unpublish: ['published'],
+    if (action === 'discard' && !project.publishedSnapshot) {
+      session.flash('error', 'Немає опублікованої версії для відновлення.')
+      return response.redirect().toPath(`${projectsPath}/${project.id}/publication`)
     }
     const changed =
       version === project.version &&
       (await db.transaction(async (trx) => {
         const now = DateTime.utc()
-        const updated = await trx
-          .from('projects')
-          .where('id', project.id)
-          .where('version', version)
-          .whereIn('status', expected[action])
-          .update({
-            status: republish ? 'published' : action === 'submit' ? 'pending' : 'draft',
-            version: version + 1,
-            published_at: republish ? now.toSQL({ includeOffset: false }) : null,
-            updated_at: now.toSQL({ includeOffset: false }),
-          })
-        if (!updated) return false
-        if (action === 'submit' && !republish) {
-          await ProjectReview.create(
-            {
-              projectId: project.id,
-              status: 'pending',
-              snapshot: project.snapshot(),
-            },
-            { client: trx }
+        const nowSql = now.toSQL({ includeOffset: false })
+        const query = trx.from('projects').where('id', project.id).where('version', version)
+
+        if (action === 'submit') {
+          const snapshot = project.snapshot()
+          const updated = await query.whereIn('status', submittableProjectStatuses).update(
+            republish
+              ? {
+                  status: 'published',
+                  version: version + 1,
+                  published_at: trx.raw('COALESCE(published_at, ?)', [nowSql]),
+                  ...publishedColumns(snapshot),
+                  updated_at: nowSql,
+                }
+              : {
+                  status: 'pending',
+                  version: version + 1,
+                  updated_at: nowSql,
+                }
           )
-        } else if (action === 'withdraw') {
+          if (!updated) return false
+          if (!republish) {
+            await ProjectReview.create(
+              { projectId: project.id, status: 'pending', snapshot },
+              { client: trx }
+            )
+          }
+          return true
+        }
+
+        if (action === 'withdraw') {
+          const updated = await query.where('status', 'pending').update({
+            status: matchesLive ? 'published' : 'draft',
+            version: version + 1,
+            updated_at: nowSql,
+          })
+          if (!updated) return false
           await trx
             .from('project_reviews')
             .where('project_id', project.id)
             .where('status', 'pending')
-            .update({ status: 'withdrawn', decided_at: now.toSQL({ includeOffset: false }) })
+            .update({ status: 'withdrawn', decided_at: nowSql })
+          return true
         }
-        return true
+
+        if (action === 'unpublish') {
+          const nextStatus =
+            project.status === 'published' || project.status === 'pending'
+              ? 'draft'
+              : project.status
+          const updated = await query.whereNotNull('published_at').update({
+            status: nextStatus,
+            version: version + 1,
+            ...clearedPublishedColumns(),
+            updated_at: nowSql,
+          })
+          if (!updated) return false
+          if (project.status === 'pending') {
+            await trx
+              .from('project_reviews')
+              .where('project_id', project.id)
+              .where('status', 'pending')
+              .update({ status: 'withdrawn', decided_at: nowSql })
+          }
+          return true
+        }
+
+        const live = project.publishedSnapshot!
+        const updated = await query
+          .whereNotNull('published_at')
+          .whereIn('status', submittableProjectStatuses)
+          .update({
+            name: live.name,
+            slug: live.slug,
+            kind: live.kind,
+            metadata: JSON.stringify(live.metadata),
+            status: 'published',
+            version: version + 1,
+            updated_at: nowSql,
+          })
+        return Boolean(updated)
       }))
+    if (changed && action === 'discard' && project.publishedSnapshot) {
+      await cleanupSupersededProjectMedia(
+        project.id,
+        projectMediaUrls(project.metadata),
+        projectMediaUrls(project.publishedSnapshot.metadata),
+        logger
+      )
+    }
     const feedback = {
-      submit: republish ? 'Проєкт знову опубліковано.' : 'Проєкт надіслано на модерацію.',
-      withdraw: 'Заявку відкликано. Проєкт знову в чернетках.',
+      submit: republish
+        ? project.publishedAt
+          ? 'Опубліковану версію збережено.'
+          : 'Проєкт знову опубліковано.'
+        : project.publishedAt
+          ? 'Оновлення надіслано на модерацію. Попередня версія залишається у вітрині.'
+          : 'Проєкт надіслано на модерацію.',
+      withdraw: project.publishedAt
+        ? 'Заявку на оновлення відкликано. Поточна версія залишається у вітрині.'
+        : 'Заявку відкликано. Проєкт знову в чернетках.',
       unpublish: 'Проєкт знято з публікації.',
+      discard: 'Чернетку повернуто до поточної опублікованої версії.',
     }
     if (changed) session.flash('success', feedback[action])
     else session.flash('error', 'Стан проєкту змінився. Перевірте актуальний статус.')

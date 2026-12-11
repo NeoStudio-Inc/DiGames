@@ -82,6 +82,13 @@ function ReviewDetail({
       {review.ownProject && review.status === 'pending' && (
         <Alert type="info" showIcon message="Цю заявку має розглянути інший модератор." />
       )}
+      {review.isUpdate && review.status === 'pending' && (
+        <Alert
+          type="info"
+          showIcon
+          message="Це оновлення вже опублікованого проєкту. До схвалення у вітрині залишається попередня версія."
+        />
+      )}
       <div className="dc-review-layout">
         <div className="dc-stack">
           <Card title="Вміст заявки">

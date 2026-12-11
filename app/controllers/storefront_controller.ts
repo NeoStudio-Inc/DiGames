@@ -6,9 +6,9 @@ export default class StorefrontController {
     const section = request.url().split('/')[1]
     const search = String(request.input('q', '')).trim().slice(0, 120)
     const page = Math.max(1, Math.min(10000, Math.trunc(Number(request.input('page', 1))) || 1))
-    const query = Project.query().where('status', 'published')
+    const query = Project.query().whereNotNull('publishedAt')
     if (params.project) {
-      const project = await query.where('slug', params.project).firstOrFail()
+      const project = await query.where('publishedSlug', params.project).firstOrFail()
       return inertia.render('home', {
         projects: [],
         selected: project.forStorefront(),
@@ -18,10 +18,10 @@ export default class StorefrontController {
       })
     }
     if (section === 'games' || section === 'apps')
-      query.where('kind', section === 'games' ? 'game' : 'app')
+      query.where('publishedKind', section === 'games' ? 'game' : 'app')
     if (search) {
       query.where((fields) =>
-        fields.whereLike('name', `%${search}%`).orWhereLike('slug', `%${search}%`)
+        fields.whereLike('publishedName', `%${search}%`).orWhereLike('publishedSlug', `%${search}%`)
       )
     }
     const results = await query

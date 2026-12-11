@@ -1,5 +1,5 @@
 import { Link } from '@adonisjs/inertia/react'
-import { useForm } from '@inertiajs/react'
+import { router, useForm } from '@inertiajs/react'
 import {
   Alert,
   Avatar,
@@ -38,6 +38,22 @@ export function ProjectBadge({ status }: { status: keyof typeof statusLabels }) 
   return <Tag color={color}>{statusLabels[status]}</Tag>
 }
 
+export function ProjectStatusBadges({
+  project,
+}: {
+  project: Pick<Project, 'status' | 'publishedAt'>
+}) {
+  if (project.publishedAt && project.status !== 'published') {
+    return (
+      <Space size={4} wrap>
+        <ProjectBadge status="published" />
+        <ProjectBadge status={project.status} />
+      </Space>
+    )
+  }
+  return <ProjectBadge status={project.status} />
+}
+
 export function ProjectAvatar({ project }: { project: Pick<Project, 'metadata'> }) {
   return (
     <Avatar
@@ -54,7 +70,7 @@ export function ProjectList({ projects, overview }: { projects: Project[]; overv
   const [status, setStatus] = useState<Project['status']>()
   const visible = projects.filter(
     (project) =>
-      (!status || project.status === status) &&
+      (!status || project.status === status || (status === 'published' && !!project.publishedAt)) &&
       (project.name + ' ' + project.slug).toLowerCase().includes(search.trim().toLowerCase())
   )
   return (
@@ -69,7 +85,7 @@ export function ProjectList({ projects, overview }: { projects: Project[]; overv
           {[
             ['Усі проєкти', projects.length],
             ['На модерації', projects.filter((project) => project.status === 'pending').length],
-            ['Опубліковано', projects.filter((project) => project.status === 'published').length],
+            ['Опубліковано', projects.filter((project) => !!project.publishedAt).length],
           ].map(([label, count]) => (
             <Card key={label}>
               <Typography.Text type="secondary">{label}</Typography.Text>
@@ -126,7 +142,10 @@ export function ProjectList({ projects, overview }: { projects: Project[]; overv
                 ),
               },
               { title: 'Тип', render: (_, project) => kindLabels[project.kind] },
-              { title: 'Статус', render: (_, project) => <ProjectBadge status={project.status} /> },
+              {
+                title: 'Статус',
+                render: (_, project) => <ProjectStatusBadges project={project} />,
+              },
               { title: 'Оновлено', render: (_, project) => timestamp(project.updatedAt) },
               {
                 title: 'Дії',
@@ -245,7 +264,7 @@ export function ProjectEditor({
   options: ProjectCatalogOptions
 }) {
   const { metadata } = project
-  const locked = project.status === 'pending' || project.status === 'published'
+  const locked = project.status === 'pending'
   const form = useForm({
     name: project.name,
     slug: project.slug,
@@ -310,20 +329,31 @@ export function ProjectEditor({
   return (
     <>
       <Heading title="Інформація про проєкт">
-        <ProjectBadge status={project.status} />
+        <ProjectStatusBadges project={project} />
         <ActionLink href={projectHref(project.id, 'media')}>Медіафайли</ActionLink>
       </Heading>
-      {locked && (
+      {locked ? (
         <Alert
           showIcon
           type="info"
           message={
-            project.status === 'pending'
-              ? 'Для внесення змін відкличте заявку на модерацію.'
-              : 'Щоб редагувати проєкт, спочатку зніміть його з публікації.'
+            project.publishedAt
+              ? 'Оновлення перебуває на модерації. Поточна версія залишається у вітрині. Щоб редагувати чернетку, відкличте заявку.'
+              : 'Для внесення змін відкличте заявку на модерацію.'
           }
           action={<ActionLink href={projectHref(project.id, 'publication')}>Публікація</ActionLink>}
         />
+      ) : (
+        project.publishedAt && (
+          <Alert
+            showIcon
+            type="info"
+            message="Проєкт опубліковано у вітрині. Зміни зберігаються у чернетку без зняття з публікації й з’являться у вітрині після схвалення."
+            action={
+              <ActionLink href={projectHref(project.id, 'publication')}>Публікація</ActionLink>
+            }
+          />
+        )
       )}
       <Form layout="vertical" onFinish={submit} disabled={locked || form.processing}>
         <div className="dc-stack">
@@ -486,6 +516,11 @@ export function ProjectSummary({ project }: { project: Project }) {
   return (
     <>
       <Heading title={project.name} subtitle={project.metadata.summary}>
+        {project.publishedSlug && (
+          <ActionLink href={'/catalog/' + project.publishedSlug} icon={<ArrowUpRight size={16} />}>
+            У вітрині
+          </ActionLink>
+        )}
         <ActionLink href={projectHref(project.id, 'store')}>Інформація</ActionLink>
         <ActionLink href={projectHref(project.id, 'media')}>Медіафайли</ActionLink>
         <ActionLink href={projectHref(project.id, 'publication')} type="primary">
@@ -520,7 +555,7 @@ export function ProjectSummary({ project }: { project: Project }) {
             <ActionLink href={projectHref(project.id, 'publication')}>
               Модерація та публікація
             </ActionLink>
-            <ProjectBadge status={project.status} />
+            <ProjectStatusBadges project={project} />
           </div>
         </Space>
       </Card>
@@ -528,7 +563,11 @@ export function ProjectSummary({ project }: { project: Project }) {
         <Descriptions
           column={{ xs: 1, md: 2 }}
           items={[
-            { key: 'status', label: 'Статус', children: <ProjectBadge status={project.status} /> },
+            {
+              key: 'status',
+              label: 'Статус',
+              children: <ProjectStatusBadges project={project} />,
+            },
             { key: 'type', label: 'Тип', children: kindLabels[project.kind] },
             { key: 'studio', label: 'Розробник', children: project.metadata.studio },
             { key: 'category', label: 'Категорія', children: project.metadata.category },
@@ -543,6 +582,8 @@ export function ProjectSummary({ project }: { project: Project }) {
   )
 }
 
+type PublicationAction = 'submit' | 'withdraw' | 'unpublish' | 'discard'
+
 export function ProjectPublication({
   project,
   reviews,
@@ -553,36 +594,56 @@ export function ProjectPublication({
   canRepublish: boolean
 }) {
   const current = reviews[0]
-  const action =
-    project.status === 'published'
-      ? 'unpublish'
-      : project.status === 'pending'
-        ? 'withdraw'
-        : 'submit'
-  const labels = {
-    submit: canRepublish ? 'Опублікувати знову' : 'Надіслати на модерацію',
+  const isPublished = !!project.publishedAt
+  const primaryAction: PublicationAction | null =
+    project.status === 'pending' ? 'withdraw' : project.status === 'published' ? null : 'submit'
+  const labels: Record<PublicationAction, string> = {
+    submit: isPublished
+      ? canRepublish
+        ? 'Опублікувати оновлення'
+        : 'Надіслати оновлення на модерацію'
+      : canRepublish
+        ? 'Опублікувати знову'
+        : 'Надіслати на модерацію',
     withdraw: 'Відкликати заявку',
     unpublish: 'Зняти з публікації',
+    discard: 'Скасувати зміни чернетки',
   }
-  const details = {
-    submit: canRepublish
-      ? 'Схвалена версія знову з’явиться у вітрині.'
-      : 'Модератор отримає поточні метадані. Під час перевірки редагування буде тимчасово заблоковано.',
-    withdraw: 'Заявку буде закрито, після чого можна буде редагувати чернетку.',
+  const details: Record<PublicationAction, string> = {
+    submit: isPublished
+      ? canRepublish
+        ? 'Схвалена версія стане актуальною у вітрині.'
+        : 'Модератор перевірить чернетку змін. Під час перевірки редагування чернетки буде заблоковано, але поточна опублікована версія залишиться у вітрині.'
+      : canRepublish
+        ? 'Схвалена версія знову з’явиться у вітрині.'
+        : 'Модератор отримає поточні метадані. Під час перевірки редагування буде тимчасово заблоковано.',
+    withdraw: isPublished
+      ? 'Заявку на оновлення буде закрито, після чого можна редагувати чернетку. Поточна версія залишається у вітрині.'
+      : 'Заявку буде закрито, після чого можна буде редагувати чернетку.',
     unpublish:
       'Проєкт зникне з вітрини. Його можна опублікувати знову, якщо схвалені дані залишаться тими самими.',
+    discard:
+      'Чернетку буде повернуто до поточної опублікованої версії. Усі незбережені правки у чернетці буде втрачено.',
   }
-  const form = useForm({ version: project.version, action })
-  const [confirm, setConfirm] = useState(false)
+  const summaryText =
+    project.status === 'published'
+      ? 'Проєкт опубліковано у вітрині. Ви можете редагувати інформацію або медіафайли без зняття з публікації — усі зміни потраплятимуть у чернетку.'
+      : primaryAction
+        ? details[primaryAction]
+        : ''
+  const [confirmAction, setConfirmAction] = useState<PublicationAction | null>(null)
+  const [busy, setBusy] = useState(false)
+  const submitDisabled = primaryAction === 'submit' && !canRepublish && !metadataReady(project)
+
   return (
     <>
       <Heading title="Публікація">
-        <ProjectBadge status={project.status} />
+        <ProjectStatusBadges project={project} />
       </Heading>
       <Card title="Дії з публікацією">
         <Space direction="vertical" size="middle">
-          <Typography.Text>{details[action]}</Typography.Text>
-          {action === 'submit' && !canRepublish && !metadataReady(project) && (
+          <Typography.Text>{summaryText}</Typography.Text>
+          {primaryAction === 'submit' && !canRepublish && !metadataReady(project) && (
             <Alert
               type="warning"
               message="Спочатку заповніть інформацію про проєкт."
@@ -598,19 +659,33 @@ export function ProjectPublication({
             />
           )}
           <Space wrap>
-            <Button
-              type={action === 'submit' ? 'primary' : 'default'}
-              danger={action === 'unpublish'}
-              loading={form.processing}
-              disabled={action === 'submit' && !canRepublish && !metadataReady(project)}
-              onClick={() => setConfirm(true)}
-            >
-              {labels[action]}
-            </Button>
-            {project.status === 'published' && (
-              <ActionLink href={'/catalog/' + project.slug} icon={<ArrowUpRight size={16} />}>
+            {primaryAction && (
+              <Button
+                type={primaryAction === 'submit' ? 'primary' : 'default'}
+                loading={busy}
+                disabled={busy || submitDisabled}
+                onClick={() => setConfirmAction(primaryAction)}
+              >
+                {labels[primaryAction]}
+              </Button>
+            )}
+            {isPublished && project.status !== 'pending' && project.hasUnpublishedChanges && (
+              <Button disabled={busy} onClick={() => setConfirmAction('discard')}>
+                {labels.discard}
+              </Button>
+            )}
+            {isPublished && project.publishedSlug && (
+              <ActionLink
+                href={'/catalog/' + project.publishedSlug}
+                icon={<ArrowUpRight size={16} />}
+              >
                 Відкрити у вітрині
               </ActionLink>
+            )}
+            {isPublished && (
+              <Button danger disabled={busy} onClick={() => setConfirmAction('unpublish')}>
+                {labels.unpublish}
+              </Button>
             )}
           </Space>
         </Space>
@@ -635,14 +710,23 @@ export function ProjectPublication({
           ]}
         />
       </Card>
-      {confirm && (
+      {confirmAction && (
         <Confirm
-          title={labels[action] + '?'}
-          text={details[action]}
-          close={() => setConfirm(false)}
+          title={labels[confirmAction] + '?'}
+          text={details[confirmAction]}
+          close={() => setConfirmAction(null)}
           confirm={() => {
-            setConfirm(false)
-            form.post(projectHref(project.id, 'publication'), { preserveScroll: true })
+            const action = confirmAction
+            setConfirmAction(null)
+            router.post(
+              projectHref(project.id, 'publication'),
+              { version: project.version, action },
+              {
+                preserveScroll: true,
+                onStart: () => setBusy(true),
+                onFinish: () => setBusy(false),
+              }
+            )
           }}
         />
       )}

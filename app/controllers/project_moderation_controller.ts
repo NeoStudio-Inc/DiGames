@@ -90,6 +90,23 @@ export default class ProjectModerationController {
     }
     const changed = await db.transaction(async (trx) => {
       const now = DateTime.utc().toSQL({ includeOffset: false })
+      const updates =
+        decision === 'approved'
+          ? {
+              status: 'published',
+              published_at: trx.raw('COALESCE(published_at, ?)', [now]),
+              published_name: review.snapshot.name,
+              published_slug: review.snapshot.slug,
+              published_kind: review.snapshot.kind,
+              published_snapshot: JSON.stringify(review.snapshot),
+              version: trx.raw('version + 1'),
+              updated_at: now,
+            }
+          : {
+              status: decision,
+              version: trx.raw('version + 1'),
+              updated_at: now,
+            }
       const updated = await trx
         .from('projects')
         .where('id', review.projectId)
@@ -97,12 +114,7 @@ export default class ProjectModerationController {
         .whereExists(
           trx.from('project_reviews').select('id').where('id', review.id).where('status', 'pending')
         )
-        .update({
-          status: decision === 'approved' ? 'published' : decision,
-          published_at: decision === 'approved' ? now : null,
-          version: trx.raw('version + 1'),
-          updated_at: now,
-        })
+        .update(updates)
       if (!updated) return false
       await trx
         .from('project_reviews')

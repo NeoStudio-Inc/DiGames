@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util'
 import { BaseModel, belongsTo, column } from '@adonisjs/lucid/orm'
 import type { BelongsTo } from '@adonisjs/lucid/types/relations'
 import type { DateTime } from 'luxon'
@@ -13,7 +14,17 @@ export const projectStatuses = [
 ] as const
 export type ProjectKind = (typeof projectKinds)[number]
 export type ProjectStatus = (typeof projectStatuses)[number]
-export const editableProjectStatuses: ProjectStatus[] = ['draft', 'changes_requested', 'rejected']
+export const editableProjectStatuses: ProjectStatus[] = [
+  'draft',
+  'changes_requested',
+  'rejected',
+  'published',
+]
+export const submittableProjectStatuses: ProjectStatus[] = [
+  'draft',
+  'changes_requested',
+  'rejected',
+]
 
 export type ProjectMetadata = {
   summary: string
@@ -31,6 +42,13 @@ export type ProjectMetadata = {
   bannerUrl: string | null
   screenshotUrls: string[]
   trailerUrl: string | null
+}
+
+export type ProjectSnapshot = {
+  name: string
+  slug: string
+  kind: ProjectKind
+  metadata: ProjectMetadata
 }
 
 export function projectMediaUrls(metadata: ProjectMetadata) {
@@ -78,6 +96,22 @@ export default class Project extends BaseModel {
   })
   declare metadata: ProjectMetadata
 
+  @column()
+  declare publishedName: string | null
+
+  @column()
+  declare publishedSlug: string | null
+
+  @column()
+  declare publishedKind: ProjectKind | null
+
+  @column({
+    prepare: (value: ProjectSnapshot | null) => (value ? JSON.stringify(value) : null),
+    consume: (value: string | ProjectSnapshot | null) =>
+      value === null ? null : jsonColumn<ProjectSnapshot>(value),
+  })
+  declare publishedSnapshot: ProjectSnapshot | null
+
   @column.dateTime()
   declare publishedAt: DateTime | null
 
@@ -87,8 +121,21 @@ export default class Project extends BaseModel {
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime
 
-  snapshot() {
+  snapshot(): ProjectSnapshot {
     return { name: this.name, slug: this.slug, kind: this.kind, metadata: this.metadata }
+  }
+
+  nextEditableStatus(nextSnapshot: ProjectSnapshot): ProjectStatus {
+    if (this.publishedSnapshot && isDeepStrictEqual(this.publishedSnapshot, nextSnapshot)) {
+      return 'published'
+    }
+    return this.status === 'published' ? 'draft' : this.status
+  }
+
+  hasUnpublishedChanges() {
+    return (
+      this.publishedSnapshot !== null && !isDeepStrictEqual(this.publishedSnapshot, this.snapshot())
+    )
   }
 
   forDeveloper() {
@@ -98,14 +145,18 @@ export default class Project extends BaseModel {
       status: this.status,
       version: this.version,
       updatedAt: this.updatedAt.toISO()!,
+      publishedAt: this.publishedAt?.toISO() ?? null,
+      publishedSlug: this.publishedSlug,
+      hasUnpublishedChanges: this.hasUnpublishedChanges(),
     }
   }
 
   forStorefront() {
+    const live = this.publishedSnapshot ?? this.snapshot()
     const metadata: Omit<ProjectMetadata, 'supportEmail'> & { supportEmail?: string | null } = {
-      ...this.metadata,
+      ...live.metadata,
     }
     delete metadata.supportEmail
-    return { name: this.name, slug: this.slug, kind: this.kind, metadata }
+    return { name: live.name, slug: live.slug, kind: live.kind, metadata }
   }
 }
