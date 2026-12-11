@@ -38,64 +38,36 @@ export const plans = [
 export const globalNav = [
   ['', 'Огляд', 'overview'],
   ['projects', 'Мої проєкти', 'projects'],
-  ['orders', 'Замовлення', 'orders'],
-  ['notifications', 'Сповіщення', 'bell'],
-  ['team', 'Команда', 'team'],
-  ['billing', 'Платежі та тарифи', 'payments'],
   ['docs', 'Документація', 'docs'],
-  ['support', 'Технічна підтримка', 'support'],
-  ['settings', 'Налаштування', 'settings'],
 ] as const
 
 export const projectNav = [
   [
-    'Управління',
+    'Проєкт',
     'overview',
     [
       ['', 'Огляд', 'overview'],
-      ['store', 'Інформація про проєкт', 'projects'],
-      ['media', 'Медіа', 'media'],
-      ['reviews', 'Відгуки', 'reviews'],
+      ['store', 'Інформація та ціна', 'projects'],
+      ['media', 'Медіафайли', 'media'],
       ['publication', 'Публікація', 'publish'],
+    ],
+  ],
+  [
+    'Релізи та інтеграція',
+    'versions',
+    [
       ['versions', 'Версії та оновлення', 'versions'],
       ['dgames-id', 'DGames ID', 'shield'],
-      ['license-keys', 'Ліцензійні ключі', 'key'],
     ],
   ],
   [
-    'Магазин',
-    'orders',
-    [
-      ['products', 'Цифрові товари', 'products'],
-      ['subscriptions', 'Підписки', 'payments'],
-      ['orders', 'Замовлення', 'orders'],
-      ['sales', 'Акції', 'tag'],
-      ['coupons', 'Промокоди', 'tag'],
-      ['news', 'Новини', 'docs'],
-    ],
-  ],
-  [
-    'Користувачі',
+    'Аудиторія та ліцензії',
     'team',
     [
-      ['users', 'Користувачі проєкту', 'team'],
+      ['users', 'Користувачі', 'team'],
       ['licenses', 'Ліцензії', 'key'],
-      ['devices', 'Активовані пристрої', 'devices'],
-      ['moderation', 'Скарги та блокування', 'shield'],
-    ],
-  ],
-  [
-    'Backend',
-    'code',
-    [
-      ['backend', 'Огляд Backend', 'code'],
-      ['auth', 'Автентифікація', 'shield'],
-      ['database', 'База даних', 'database'],
-      ['api', 'Методи API', 'code'],
-      ['functions', 'Серверні функції', 'code'],
-      ['webhooks', 'Webhooks', 'webhook'],
-      ['keys', 'API-ключі', 'key'],
-      ['requests', 'Журнали запитів', 'docs'],
+      ['license-keys', 'Ліцензійні ключі', 'tag'],
+      ['reviews', 'Відгуки', 'reviews'],
     ],
   ],
   [
@@ -103,20 +75,8 @@ export const projectNav = [
     'chart',
     [
       ['analytics', 'Загальна аналітика', 'chart'],
-      ['analytics/sales', 'Продажі', 'chart'],
-      ['analytics/audience', 'Аудиторія', 'team'],
-      ['analytics/subscriptions', 'Підписки', 'chart'],
-    ],
-  ],
-  [
-    'Налаштування',
-    'settings',
-    [
-      ['payments', 'Платіжні інтеграції', 'payments'],
-      ['team', 'Команда проєкту', 'team'],
-      ['security', 'Безпека', 'shield'],
-      ['plan', 'Тарифний план', 'tag'],
-      ['settings', 'Загальні налаштування', 'settings'],
+      ['analytics/sales', 'Продажі', 'payments'],
+      ['analytics/audience', 'Популярність і відгуки', 'team'],
     ],
   ],
 ] as const

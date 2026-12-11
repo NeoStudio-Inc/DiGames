@@ -16,6 +16,7 @@ import ProjectRelease from '#models/project_release'
 import { listOAuthClients } from '#controllers/dgames_id_controller'
 import { listKeys } from '#controllers/license_keys_controller'
 import UserReview from '#models/user_review'
+import { getProjectAnalytics, normalizeAnalyticsPeriod } from '#services/project_analytics'
 import { listProjectLicenses, listProjectUsers } from '#services/project_audience'
 import { cleanupSupersededProjectMedia } from '#services/project_media'
 import {
@@ -118,6 +119,14 @@ export default class ProjectsController {
       project && route.endsWith('/licenses') ? await listProjectLicenses(project.id) : null
     const projectUsers =
       project && route.endsWith('/users') ? await listProjectUsers(project.id) : null
+    const isAnalyticsRoute =
+      !!project &&
+      (route.endsWith('/analytics') ||
+        route.endsWith('/analytics/sales') ||
+        route.endsWith('/analytics/audience'))
+    const projectAnalytics = isAnalyticsRoute
+      ? await getProjectAnalytics(project.id, normalizeAnalyticsPeriod(request.input('days')))
+      : null
 
     return inertia.render('developer_console', {
       projects: projects.map((item) => item.forDeveloper()),
@@ -136,13 +145,15 @@ export default class ProjectsController {
       canGenerateKeys: project?.distribution === 'paid',
       projectLicenses,
       projectUsers,
+      projectAnalytics,
     })
   }
 
   async store({ auth, request, response, session }: HttpContext) {
     const owner = auth.getUserOrFail()
     const input = await request.validateUsing(createProjectValidator, { messagesProvider })
-    if (input.distribution === 'paid' && (!input.priceUah || input.priceUah < 1)) {
+    const distribution = input.distribution ?? 'free'
+    if (distribution === 'paid' && (!input.priceUah || input.priceUah < 1)) {
       throw new ValidationError([
         {
           field: 'priceUah',
@@ -163,8 +174,8 @@ export default class ProjectsController {
           category: '',
         }),
         ownerId: owner.id,
-        distribution: input.distribution,
-        priceUah: input.distribution === 'paid' ? input.priceUah! : 0,
+        distribution,
+        priceUah: distribution === 'paid' ? input.priceUah! : 0,
         discountPercent: 0,
         discountEndsAt: null,
         status: 'draft',
