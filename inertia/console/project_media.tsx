@@ -23,6 +23,10 @@ export function MediaPreview({
   label: string
   video?: boolean
 }) {
+  const [failedUrl, setFailedUrl] = useState<string>()
+  if (failedUrl === url) {
+    return <Alert type="warning" showIcon message={label + ': файл недоступний'} />
+  }
   if (!video)
     return (
       <Image
@@ -30,7 +34,8 @@ export function MediaPreview({
         src={url}
         alt={label}
         loading="lazy"
-        referrerPolicy="no-referrer"
+        referrerPolicy={url.startsWith('/project-media/') ? 'same-origin' : 'no-referrer'}
+        onError={() => setFailedUrl(url)}
         width="100%"
       />
     )
@@ -43,6 +48,7 @@ export function MediaPreview({
         controls
         playsInline
         preload="metadata"
+        onError={() => setFailedUrl(url)}
       />
     )
   }

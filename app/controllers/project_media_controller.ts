@@ -39,12 +39,15 @@ function getRange(header: string, size: number) {
     : null
 }
 
-function reviewed(projectId: number, url: string) {
-  return ProjectReview.query()
-    .select('id')
-    .where('projectId', projectId)
-    .whereLike('snapshot', `%"${url}"%`)
-    .first()
+async function reviewed(projectId: number, url: string) {
+  const query = ProjectReview.query().select('snapshot').where('projectId', projectId)
+  // JSON serialization differs between database engines. Compare the stored asset references.
+  for (let offset = 0; ; offset += 50) {
+    const reviews = await query.clone().orderBy('id', 'desc').offset(offset).limit(50)
+    if (reviews.some((review) => projectMediaUrls(review.snapshot.metadata).includes(url)))
+      return true
+    if (reviews.length < 50) return false
+  }
 }
 
 export default class ProjectMediaController {
