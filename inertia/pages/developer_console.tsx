@@ -45,6 +45,12 @@ import {
   type LicenseKey,
   type OAuthClient,
 } from '~/console/identity_tools'
+import {
+  ProjectLicenses,
+  ProjectUsers,
+  type ConsoleLicensesPayload,
+  type ConsoleProjectUsersPayload,
+} from '~/console/project_audience'
 import { ProjectReleases } from '~/console/project_releases'
 import type { ConsoleRelease } from '~/console/release_types'
 import {
@@ -93,6 +99,8 @@ type Props = {
   oauthClients: OAuthClient[]
   licenseKeys: LicenseKey[]
   canGenerateKeys: boolean
+  projectLicenses: ConsoleLicensesPayload | null
+  projectUsers: ConsoleProjectUsersPayload | null
 }
 const globalSections = ['', 'projects', 'docs']
 const projectSections = [
@@ -104,6 +112,8 @@ const projectSections = [
   'versions',
   'dgames-id',
   'license-keys',
+  'users',
+  'licenses',
 ]
 
 export default function DeveloperConsole({
@@ -118,6 +128,8 @@ export default function DeveloperConsole({
   oauthClients,
   licenseKeys,
   canGenerateKeys,
+  projectLicenses,
+  projectUsers,
 }: Props) {
   const { url } = usePage()
   const path = url.split('?')[0].replace(/\/$/, '')
@@ -183,8 +195,17 @@ export default function DeveloperConsole({
         return <OAuthClients projectId={project.id} clients={oauthClients} />
       if (section === 'license-keys')
         return (
-          <LicenseKeys projectId={project.id} keys={licenseKeys} canGenerate={canGenerateKeys} />
+          <LicenseKeys
+            projectId={project.id}
+            keys={licenseKeys}
+            canGenerate={canGenerateKeys}
+            distribution={project.distribution}
+          />
         )
+      if (section === 'licenses' && projectLicenses)
+        return <ProjectLicenses projectId={project.id} data={projectLicenses} />
+      if (section === 'users' && projectUsers)
+        return <ProjectUsers projectId={project.id} data={projectUsers} />
       if (section === 'reviews')
         return <ProjectReviews projectId={project.id} reviews={userReviews} />
       if (section === 'publication')

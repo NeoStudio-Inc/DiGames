@@ -96,6 +96,12 @@ router
       .where('id', router.matchers.number())
       .where('keyId', router.matchers.number())
     router
+      .post('/developers/console/projects/:id/licenses/:licenseId/revocation', [
+        LicenseRevocations,
+        'storeForLicense',
+      ])
+      .where('id', router.matchers.number())
+    router
       .post('/developers/console/projects/:id/license-keys', [LicenseKeys, 'generate'])
       .where('id', router.matchers.number())
     router
