@@ -416,6 +416,15 @@ input {
   gap: 0;
   margin-top: 26px;
 }
+.pc-actions {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
 .pc-para {
   margin-top: 16px;
   font-size: 14px;

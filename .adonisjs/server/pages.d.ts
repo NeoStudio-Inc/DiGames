@@ -18,6 +18,7 @@ declare module '@adonisjs/inertia/types' {
     'developers': ExtractProps<(typeof import('../../inertia/pages/developers.tsx'))['default']>
     'errors/not_found': ExtractProps<(typeof import('../../inertia/pages/errors/not_found.tsx'))['default']>
     'errors/server_error': ExtractProps<(typeof import('../../inertia/pages/errors/server_error.tsx'))['default']>
+    'errors/forbidden': ExtractProps<(typeof import('../../inertia/pages/errors/forbidden.tsx'))['default']>
     'home': ExtractProps<(typeof import('../../inertia/pages/home.tsx'))['default']>
     'project_moderation': ExtractProps<(typeof import('../../inertia/pages/project_moderation.tsx'))['default']>
   }

@@ -1,3 +1,4 @@
+import { Link } from '@adonisjs/inertia/react'
 import MarketingLayout from '~/layouts/marketing'
 
 export default function ServerError() {
@@ -10,13 +11,15 @@ export default function ServerError() {
           </span>
         </div>
         <div className="pc-lead">
-          <span>Something broke.</span>
-          <em>The server hit an unexpected error.</em>
+          <span>Щось пішло не так.</span>
+          <em>Сервер зіткнувся з несподіваною помилкою.</em>
         </div>
-        <p className="pc-para">
-          Try again in a moment. If the problem persists, check the server logs for the underlying
-          exception.
-        </p>
+        <p className="pc-para">Спробуйте ще раз за мить. Якщо помилка повторюється — зверніться до підтримки.</p>
+        <div className="pc-actions">
+          <Link href="/" className="btn btn--primary btn--sm">
+            На головну
+          </Link>
+        </div>
       </article>
     </div>
   )

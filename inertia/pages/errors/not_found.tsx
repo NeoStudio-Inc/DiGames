@@ -1,3 +1,4 @@
+import { Link } from '@adonisjs/inertia/react'
 import MarketingLayout from '~/layouts/marketing'
 
 export default function NotFound() {
@@ -10,12 +11,15 @@ export default function NotFound() {
           </span>
         </div>
         <div className="pc-lead">
-          <span>Not found.</span>
-          <em>That route hasn&apos;t been built yet.</em>
+          <span>Сторінку не знайдено.</span>
+          <em>Схоже, такої адреси не існує.</em>
         </div>
-        <p className="pc-para">
-          The page you tried to reach doesn&apos;t exist. Check the URL or head back home.
-        </p>
+        <p className="pc-para">Перевірте адресу або поверніться на головну.</p>
+        <div className="pc-actions">
+          <Link href="/" className="btn btn--primary btn--sm">
+            На головну
+          </Link>
+        </div>
       </article>
     </div>
   )
