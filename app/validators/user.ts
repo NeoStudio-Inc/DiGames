@@ -1,4 +1,4 @@
-import vine from '@vinejs/vine'
+import vine, { SimpleMessagesProvider } from '@vinejs/vine'
 
 /**
  * Shared rules for email and password.
@@ -9,15 +9,13 @@ const password = () => vine.string().minLength(8).maxLength(32)
 /**
  * Validator to use when performing self-signup.
  *
- * The "passwordConfirmation" field is declared explicitly, so that it is part
- * of the request body type shared with the frontend. Otherwise the signup form
- * has no way to know about the errors reported for this field.
+ * Use the session middleware's excluded input name for the password confirmation.
  */
 export const signupValidator = vine.create({
   fullName: vine.string().nullable(),
   email: email().unique({ table: 'users', column: 'email' }),
   password: password(),
-  passwordConfirmation: password().sameAs('password'),
+  password_confirmation: password().sameAs('password'),
 })
 
 /**
@@ -27,4 +25,15 @@ export const signupValidator = vine.create({
 export const loginValidator = vine.create({
   email: email(),
   password: vine.string(),
+})
+
+export const authMessages = new SimpleMessagesProvider({
+  'required': 'Заповніть це поле.',
+  'string': 'Введіть текст.',
+  'email': 'Введіть коректну електронну адресу.',
+  'email.database.unique': 'Ця електронна адреса вже використовується.',
+  'email.maxLength': 'Електронна адреса задовга.',
+  'minLength': 'Пароль має містити щонайменше {{ min }} символів.',
+  'maxLength': 'Пароль має містити не більше {{ max }} символів.',
+  'sameAs': 'Паролі не збігаються.',
 })

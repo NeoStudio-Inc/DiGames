@@ -128,11 +128,29 @@ const routes = {
     tokens: [[0,"login"]],
     types: placeholder as Registry['session.store']['types'],
   },
-  'dashboard': {
+  'developer_console.home': {
     methods: ["GET","HEAD"],
-    pattern: '/dashboard',
-    tokens: [[0,"dashboard"]],
-    types: placeholder as Registry['dashboard']['types'],
+    pattern: '/developers/console',
+    tokens: [[0,"developers"],[0,"console"]],
+    types: placeholder as Registry['developer_console.home']['types'],
+  },
+  'developer_console.create': {
+    methods: ["GET","HEAD"],
+    pattern: '/developers/console/projects/create',
+    tokens: [[0,"developers"],[0,"console"],[0,"projects"],[0,"create"]],
+    types: placeholder as Registry['developer_console.create']['types'],
+  },
+  'developer_console.project': {
+    methods: ["GET","HEAD"],
+    pattern: '/developers/console/projects/:id',
+    tokens: [[0,"developers"],[0,"console"],[0,"projects"],[1,"id"]],
+    types: placeholder as Registry['developer_console.project']['types'],
+  },
+  'developer_console.section': {
+    methods: ["GET","HEAD"],
+    pattern: '/developers/console/*',
+    tokens: [[0,"developers"],[0,"console"],[2,"*"]],
+    types: placeholder as Registry['developer_console.section']['types'],
   },
   'session.destroy': {
     methods: ["POST"],

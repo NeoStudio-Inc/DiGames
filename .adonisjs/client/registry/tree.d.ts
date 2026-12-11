@@ -29,5 +29,10 @@ export interface ApiDefinition {
     store: typeof routes['session.store']
     destroy: typeof routes['session.destroy']
   }
-  dashboard: typeof routes['dashboard']
+  developerConsole: {
+    home: typeof routes['developer_console.home']
+    create: typeof routes['developer_console.create']
+    project: typeof routes['developer_console.project']
+    section: typeof routes['developer_console.section']
+  }
 }

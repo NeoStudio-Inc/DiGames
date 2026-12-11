@@ -24,7 +24,10 @@ export type ScannedRoutes = {
     'new_account.store': { paramsTuple?: []; params?: {} }
     'session.create': { paramsTuple?: []; params?: {} }
     'session.store': { paramsTuple?: []; params?: {} }
-    'dashboard': { paramsTuple?: []; params?: {} }
+    'developer_console.home': { paramsTuple?: []; params?: {} }
+    'developer_console.create': { paramsTuple?: []; params?: {} }
+    'developer_console.project': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'developer_console.section': { paramsTuple: [...ParamValue[]]; params: {'*': ParamValue[]} }
     'session.destroy': { paramsTuple?: []; params?: {} }
   }
   GET: {
@@ -46,7 +49,10 @@ export type ScannedRoutes = {
     'developers': { paramsTuple?: []; params?: {} }
     'new_account.create': { paramsTuple?: []; params?: {} }
     'session.create': { paramsTuple?: []; params?: {} }
-    'dashboard': { paramsTuple?: []; params?: {} }
+    'developer_console.home': { paramsTuple?: []; params?: {} }
+    'developer_console.create': { paramsTuple?: []; params?: {} }
+    'developer_console.project': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'developer_console.section': { paramsTuple: [...ParamValue[]]; params: {'*': ParamValue[]} }
   }
   HEAD: {
     'home': { paramsTuple?: []; params?: {} }
@@ -67,7 +73,10 @@ export type ScannedRoutes = {
     'developers': { paramsTuple?: []; params?: {} }
     'new_account.create': { paramsTuple?: []; params?: {} }
     'session.create': { paramsTuple?: []; params?: {} }
-    'dashboard': { paramsTuple?: []; params?: {} }
+    'developer_console.home': { paramsTuple?: []; params?: {} }
+    'developer_console.create': { paramsTuple?: []; params?: {} }
+    'developer_console.project': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'developer_console.section': { paramsTuple: [...ParamValue[]]; params: {'*': ParamValue[]} }
   }
   POST: {
     'new_account.store': { paramsTuple?: []; params?: {} }

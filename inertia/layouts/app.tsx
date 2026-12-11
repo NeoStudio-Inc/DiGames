@@ -29,9 +29,9 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             Top-level app navigation. Add a NavLink here for every new area of
             your app. It marks itself active on the current page.
           */}
-          <NavLink route="dashboard" className="subnav__item">
+          <NavLink route="developer_console.home" className="subnav__item">
             <House size={14} />
-            Dashboard
+            Кабінет розробника
           </NavLink>
         </div>
       </nav>

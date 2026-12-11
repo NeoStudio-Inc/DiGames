@@ -1,0 +1,107 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+.dg-auth {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  color-scheme: dark;
+  color: var(--dc-text);
+  background: var(--dc-canvas);
+  font:
+    14px/1.5 Inter,
+    system-ui,
+    sans-serif;
+}
+
+.dg-auth-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px clamp(16px, 4vw, 40px);
+  min-height: 58px;
+  border-bottom: 1px solid var(--dc-border);
+  background: var(--dc-panel);
+}
+
+.dg-auth-brand,
+.dg-auth-home {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dg-auth-brand {
+  font-weight: 750;
+  font-size: 18px;
+}
+
+.dg-auth-brand .ant-avatar {
+  color: var(--dc-solid-text);
+  background: var(--dc-solid);
+}
+
+.dg-auth-home {
+  color: var(--dc-muted);
+}
+
+.dg-auth-home:hover,
+.dg-auth-switch a:hover {
+  color: var(--dc-text);
+}
+
+.dg-auth-main {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  padding: 32px 16px max(32px, env(safe-area-inset-bottom));
+}
+
+.dg-auth-card {
+  width: min(100%, 440px);
+  box-shadow: 0 12px 32px #0002;
+}
+
+.dg-auth-heading {
+  margin-bottom: 24px;
+}
+
+.dg-auth-heading h1.ant-typography {
+  margin: 0 0 6px;
+  font-size: clamp(23px, 5.5vw, 29px);
+  letter-spacing: -0.04em;
+}
+
+.dg-auth-form,
+.dg-auth-field {
+  display: grid;
+  gap: 14px;
+}
+
+.dg-auth-field {
+  gap: 5px;
+}
+
+.dg-auth-field label {
+  font-weight: 600;
+}
+
+.dg-auth-field > .ant-typography {
+  font-size: 12px;
+}
+
+.dg-auth-form > .ant-btn {
+  margin-top: 4px;
+}
+
+.dg-auth-switch {
+  display: flex;
+  text-align: center;
+}
+
+.dg-auth-switch a {
+  color: var(--dc-accent);
+  font-weight: 650;
+  text-underline-offset: 3px;
+  text-decoration: underline;
+}

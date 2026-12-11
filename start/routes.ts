@@ -47,7 +47,22 @@ router
 
 router
   .group(() => {
-    router.on('/dashboard').renderInertia('dashboard', {}).as('dashboard')
+    router
+      .on('/developers/console')
+      .renderInertia('developer_console', {})
+      .as('developer_console.home')
+    router
+      .on('/developers/console/projects/create')
+      .renderInertia('developer_console', {})
+      .as('developer_console.create')
+    router
+      .on('/developers/console/projects/:id')
+      .renderInertia('developer_console', {})
+      .as('developer_console.project')
+    router
+      .on('/developers/console/*')
+      .renderInertia('developer_console', {})
+      .as('developer_console.section')
     router.post('logout', [controllers.Session, 'destroy'])
   })
   .use(middleware.auth())

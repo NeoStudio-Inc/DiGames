@@ -22,8 +22,8 @@
         <div class="header__right">
           @!themeToggle()
           @if(auth?.user)
-            @link({ route: 'dashboard', class: 'btn btn--primary btn--sm' })
-              Dashboard
+            @link({ route: 'developer_console.home', class: 'btn btn--primary btn--sm' })
+              Кабінет розробника
             @end
           @else
             @link({ route: 'session.create', class: 'btn btn--ghost btn--sm' })

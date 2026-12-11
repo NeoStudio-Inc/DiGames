@@ -15,8 +15,8 @@ export default function MarketingLayout({ children }: { children: ReactNode }) {
           <div className="header__right">
             <ThemeToggle />
             {props.user ? (
-              <Link route="dashboard" className="btn btn--primary btn--sm">
-                Dashboard
+              <Link route="developer_console.home" className="btn btn--primary btn--sm">
+                Кабінет розробника
               </Link>
             ) : (
               <>

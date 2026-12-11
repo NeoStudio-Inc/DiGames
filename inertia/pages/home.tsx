@@ -71,7 +71,7 @@ const account = [
   ['Мої покупки', '/purchases'],
   ['Мої підписки', '/subscriptions'],
   ['Налаштування', '/profile?tab=settings'],
-  ['Кабінет розробника', '/dashboard'],
+  ['Кабінет розробника', '/developers/console'],
 ]
 const quick = [
   ['Усі проєкти', '/catalog', Grid2X2],
@@ -664,7 +664,7 @@ export default function Home() {
             <nav aria-label="Розробникам">
               <h2>Розробникам</h2>
               <Link href="/developers">Дігеймс Developers</Link>
-              <Link href="/dashboard">Кабінет розробника</Link>
+              <Link href="/developers/console">Кабінет розробника</Link>
               <a href="/developers#pricing">Тарифи</a>
               <a href="/developers#sdk">SDK та документація</a>
             </nav>

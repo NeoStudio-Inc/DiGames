@@ -679,7 +679,7 @@ export default function Developers() {
             </nav>
             <nav aria-label="Розробникам">
               <h2>Розробникам</h2>
-              <Link href="/dashboard">Кабінет розробника</Link>
+              <Link href="/developers/console">Кабінет розробника</Link>
               <a href="#sdk">SDK для PHP та Node.js</a>
               <button onClick={() => showAvailability('Статус системи')}>Статус системи</button>
             </nav>
@@ -718,7 +718,7 @@ export default function Developers() {
           <Code2 size={19} />
           Розробникам
         </a>
-        <Link href="/dashboard">
+        <Link href="/developers/console">
           <UserRound size={19} />
           Кабінет
         </Link>
