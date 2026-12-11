@@ -1,6 +1,13 @@
-import vine, { SimpleMessagesProvider } from '@vinejs/vine'
-import { projectKinds } from '#models/project'
+import vine, { SimpleMessagesProvider, ValidationError } from '@vinejs/vine'
+import { projectKinds, type ProjectKind, type ProjectMetadata } from '#models/project'
 import { reviewDecisions } from '#models/project_review'
+import {
+  ageRatings,
+  languages,
+  maxGenres,
+  platforms,
+  projectCatalog,
+} from '#validators/project_catalog'
 
 const requiredText = (max: number) => vine.string().trim().minLength(1).maxLength(max)
 const list = (max: number) => vine.array(requiredText(60)).maxLength(max).optional()
@@ -24,9 +31,9 @@ const fields = {
   description: requiredText(12000),
   studio: requiredText(120),
   category: requiredText(60),
-  genres: list(12),
-  platforms: list(12),
-  languages: list(24),
+  genres: list(maxGenres),
+  platforms: list(platforms.length + 12),
+  languages: list(languages.length + 24),
   ageRating: vine.string().trim().maxLength(20).nullable().optional(),
   website: url().nullable().optional(),
   supportEmail: vine.string().trim().email().maxLength(254).nullable().optional(),
@@ -34,6 +41,36 @@ const fields = {
 
 export const createProjectValidator = vine.create({ name: fields.name, kind: fields.kind })
 export const updateProjectValidator = vine.create({ ...fields, version: version() })
+
+export function validateProjectCatalog(
+  input: Awaited<ReturnType<typeof updateProjectValidator.validate>>,
+  project: { kind: ProjectKind; metadata: ProjectMetadata }
+) {
+  const catalog = projectCatalog[input.kind]
+  const saved = project.metadata
+  const sameKind = input.kind === project.kind
+  const fields = [
+    ['category', [input.category], catalog.categories, sameKind ? [saved.category] : []],
+    ['genres', input.genres ?? [], catalog.genres, sameKind ? saved.genres : []],
+    ['platforms', input.platforms ?? [], platforms, saved.platforms],
+    ['languages', input.languages ?? [], languages, saved.languages],
+    [
+      'ageRating',
+      input.ageRating ? [input.ageRating] : [],
+      ageRatings,
+      saved.ageRating ? [saved.ageRating] : [],
+    ],
+  ] as const
+  const messages = fields.flatMap(([field, values, options, existing]) => {
+    const invalid = values.some((value) => !options.includes(value) && !existing.includes(value))
+    if (!invalid && new Set(values).size === values.length) return []
+    return [
+      { field, rule: 'catalog', message: 'Оберіть доступні значення зі списку без повторів.' },
+    ]
+  })
+  if (messages.length) throw new ValidationError(messages)
+}
+
 export const transitionProjectValidator = vine.create({
   version: version(),
   action: vine.enum(['submit', 'withdraw', 'unpublish'] as const),

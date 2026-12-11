@@ -5,6 +5,7 @@ import {
   Avatar,
   Button,
   Card,
+  Checkbox,
   Descriptions,
   Form,
   Input,
@@ -17,7 +18,7 @@ import {
 import { ArrowUpRight, Layers3, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { ActionLink } from './action_link'
-import { root, slugify, timestamp } from './model'
+import { root, timestamp } from './model'
 import { kindLabels, statusLabels, type Project, type Review } from './project_types'
 import { Empty, Heading, Confirm } from './ui'
 
@@ -149,50 +150,124 @@ export function ProjectList({ projects, overview }: { projects: Project[]; overv
 }
 
 const optionalFields = [
-  ['ageRating', 'Віковий рейтинг'],
   ['supportEmail', 'Електронна пошта підтримки'],
   ['website', 'Сайт проєкту'],
 ] as const
-const lists = [
-  ['genres', 'Жанри'],
-  ['platforms', 'Платформи'],
-  ['languages', 'Мови'],
-] as const
-const splitValues = (text: string, separator: RegExp) =>
-  Array.from(
-    new Set(
-      text
-        .split(separator)
-        .map((value) => value.trim())
-        .filter(Boolean)
-    )
+
+function selectOptions(options: string[], current: string) {
+  const choices = options.map((value) => ({ value, label: value }))
+  if (current && !options.includes(current)) {
+    choices.unshift({ value: current, label: current + ' (попереднє значення)' })
+  }
+  return choices
+}
+
+function CatalogChecks({
+  label,
+  options,
+  value,
+  onChange,
+  error,
+  max,
+}: {
+  label: string
+  options: string[]
+  value: string[]
+  onChange: (value: string[]) => void
+  error?: string
+  max?: number
+}) {
+  const [search, setSearch] = useState('')
+  const query = search.trim().toLocaleLowerCase('uk')
+  const choices = [...value.filter((item) => !options.includes(item)), ...options].filter((item) =>
+    item.toLocaleLowerCase('uk').includes(query)
   )
 
-export function ProjectEditor({ project }: { project?: Project }) {
-  const metadata = project?.metadata
-  const locked = project?.status === 'pending' || project?.status === 'published'
+  return (
+    <div className="dc-catalog-checks" role="group" aria-label={label}>
+      <Form.Item
+        label={label}
+        help={error}
+        validateStatus={error ? 'error' : undefined}
+        extra={max ? `Вибрано: ${value.length} з ${max}` : `Вибрано: ${value.length}`}
+      >
+        <Input
+          allowClear
+          type="search"
+          aria-label={`Пошук у списку «${label}»`}
+          placeholder="Знайти у списку"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+        />
+        <div className="dc-catalog-options">
+          {choices.map((item) => {
+            const checked = value.includes(item)
+            return (
+              <Checkbox
+                key={item}
+                checked={checked}
+                disabled={!checked && max !== undefined && value.length >= max ? true : undefined}
+                onChange={(event) =>
+                  onChange(
+                    event.target.checked
+                      ? [...value, item]
+                      : value.filter((entry) => entry !== item)
+                  )
+                }
+              >
+                {item}
+                {!options.includes(item) && (
+                  <Typography.Text type="secondary"> (попереднє)</Typography.Text>
+                )}
+              </Checkbox>
+            )
+          })}
+          {!choices.length && <Typography.Text type="secondary">Збігів немає.</Typography.Text>}
+        </div>
+      </Form.Item>
+    </div>
+  )
+}
+
+export type ProjectCatalogOptions = {
+  ageRatings: string[]
+  languages: string[]
+  maxGenres: number
+  platforms: string[]
+  kinds: Record<Project['kind'], { categories: string[]; genres: string[] }>
+}
+
+export function ProjectEditor({
+  project,
+  options: { ageRatings, languages, maxGenres, platforms, kinds },
+}: {
+  project: Project
+  options: ProjectCatalogOptions
+}) {
+  const { metadata } = project
+  const locked = project.status === 'pending' || project.status === 'published'
   const form = useForm({
-    name: project?.name ?? '',
-    slug: project?.slug ?? '',
-    kind: project?.kind ?? 'game',
-    version: project?.version ?? 1,
-    summary: metadata?.summary ?? '',
-    description: metadata?.description ?? '',
-    studio: metadata?.studio ?? '',
-    category: metadata?.category ?? '',
-    genres: metadata?.genres.join(', ') ?? '',
-    platforms: metadata?.platforms.join(', ') ?? '',
-    languages: metadata?.languages.join(', ') ?? '',
-    ageRating: metadata?.ageRating ?? '',
-    supportEmail: metadata?.supportEmail ?? '',
-    website: metadata?.website ?? '',
+    name: project.name,
+    slug: project.slug,
+    kind: project.kind,
+    version: project.version,
+    summary: metadata.summary,
+    description: metadata.description,
+    studio: metadata.studio,
+    category: metadata.category,
+    genres: metadata.genres,
+    platforms: metadata.platforms,
+    languages: metadata.languages,
+    ageRating: metadata.ageRating ?? '',
+    supportEmail: metadata.supportEmail ?? '',
+    website: metadata.website ?? '',
   })
+  const catalog = kinds[form.data.kind]
   type Key = keyof typeof form.data
   const errorFor = (key: Key) =>
     Object.entries(form.errors).find(([field]) => field === key || field.startsWith(key + '.'))?.[1]
-  const suggestSlug = (name: string) => slugify(name).slice(0, 80).replace(/-$/, '')
   const input = (
-    key: Exclude<Key, 'version' | 'kind'>,
+    key: 'name' | 'slug' | 'summary' | 'description' | 'studio' | 'supportEmail' | 'website',
     label: string,
     options: {
       required?: boolean
@@ -206,18 +281,8 @@ export function ProjectEditor({ project }: { project?: Project }) {
       id: key,
       value: form.data[key],
       maxLength: options.maxLength,
-      onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-        const value = event.target.value
-        if (
-          key === 'name' &&
-          !project &&
-          (!form.data.slug || form.data.slug === suggestSlug(form.data.name))
-        ) {
-          form.setData({ ...form.data, name: value, slug: suggestSlug(value) })
-          return
-        }
-        form.setData(key, value)
-      },
+      onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+        form.setData(key, event.target.value),
     }
     return (
       <Form.Item
@@ -236,19 +301,17 @@ export function ProjectEditor({ project }: { project?: Project }) {
     if (locked || form.processing) return
     form.transform((values) => ({
       ...values,
-      ...Object.fromEntries(optionalFields.map(([field]) => [field, values[field].trim() || null])),
-      genres: splitValues(values.genres, /[,\n]/),
-      platforms: splitValues(values.platforms, /[,\n]/),
-      languages: splitValues(values.languages, /[,\n]/),
+      ageRating: values.ageRating || null,
+      supportEmail: values.supportEmail.trim() || null,
+      website: values.website.trim() || null,
     }))
-    if (project) form.patch(projectHref(project.id), { preserveScroll: true })
-    else form.post(root + '/projects')
+    form.patch(projectHref(project.id), { preserveScroll: true })
   }
   return (
     <>
-      <Heading title={project ? 'Інформація про проєкт' : 'Створити проєкт'}>
-        {project && <ProjectBadge status={project.status} />}
-        {project && <ActionLink href={projectHref(project.id, 'media')}>Медіафайли</ActionLink>}
+      <Heading title="Інформація про проєкт">
+        <ProjectBadge status={project.status} />
+        <ActionLink href={projectHref(project.id, 'media')}>Медіафайли</ActionLink>
       </Heading>
       {locked && (
         <Alert
@@ -276,35 +339,94 @@ export function ProjectEditor({ project }: { project?: Project }) {
                 <Select
                   id="project-kind"
                   value={form.data.kind}
-                  onChange={(value) => form.setData('kind', value)}
+                  onChange={(kind: Project['kind']) => {
+                    const next = kinds[kind]
+                    form.setData((values) => ({
+                      ...values,
+                      kind,
+                      category: next.categories.includes(values.category) ? values.category : '',
+                      genres: values.genres.filter((value) => next.genres.includes(value)),
+                    }))
+                  }}
                   options={Object.entries(kindLabels).map(([value, label]) => ({ value, label }))}
                 />
               </Form.Item>
               {input('studio', 'Студія або розробник', { required: true, maxLength: 120 })}
-              {input('category', 'Категорія', { required: true, maxLength: 60 })}
               {input('summary', 'Короткий опис', { required: true, maxLength: 240 })}
             </div>
             {input('description', 'Повний опис', { required: true, lines: 5, maxLength: 12000 })}
           </Card>
-          <Card title="Каталог і контакти">
+          <Card title="Класифікація у вітрині">
             <div className="dc-grid dc-two">
-              {lists.map(([key, label]) => input(key, label, { extra: 'Через кому' }))}
+              <Form.Item
+                label="Категорія"
+                htmlFor="project-category"
+                required
+                help={errorFor('category')}
+                validateStatus={errorFor('category') ? 'error' : undefined}
+              >
+                <Select
+                  id="project-category"
+                  showSearch
+                  optionFilterProp="label"
+                  placeholder="Оберіть категорію"
+                  value={form.data.category || undefined}
+                  options={selectOptions(catalog.categories, form.data.category)}
+                  onChange={(value) => form.setData('category', value)}
+                />
+              </Form.Item>
+              <Form.Item
+                label="Віковий рейтинг"
+                htmlFor="project-age-rating"
+                help={errorFor('ageRating')}
+                validateStatus={errorFor('ageRating') ? 'error' : undefined}
+                extra="Вікова позначка у вітрині Дігеймс."
+              >
+                <Select
+                  id="project-age-rating"
+                  allowClear
+                  placeholder="Оберіть вікову позначку"
+                  value={form.data.ageRating || undefined}
+                  options={selectOptions(ageRatings, form.data.ageRating)}
+                  onChange={(value) => form.setData('ageRating', value ?? '')}
+                />
+              </Form.Item>
+              <CatalogChecks
+                key={form.data.kind}
+                label={form.data.kind === 'game' ? 'Жанри' : 'Типи застосунків'}
+                options={catalog.genres}
+                value={form.data.genres}
+                onChange={(value) => form.setData('genres', value)}
+                error={errorFor('genres')}
+                max={maxGenres}
+              />
+              <CatalogChecks
+                label="Платформи"
+                options={platforms}
+                value={form.data.platforms}
+                onChange={(value) => form.setData('platforms', value)}
+                error={errorFor('platforms')}
+              />
+              <CatalogChecks
+                label="Мови"
+                options={languages}
+                value={form.data.languages}
+                onChange={(value) => form.setData('languages', value)}
+                error={errorFor('languages')}
+              />
+            </div>
+          </Card>
+          <Card title="Контакти">
+            <div className="dc-grid dc-two">
               {optionalFields.map(([key, label]) => input(key, label))}
             </div>
           </Card>
-          {!project && (
-            <Typography.Text type="secondary">
-              Іконку, обкладинку та інші файли можна додати після створення чернетки.
-            </Typography.Text>
-          )}
           {!locked && (
             <div className="dc-actions">
               <Button type="primary" htmlType="submit" loading={form.processing}>
-                {project ? 'Зберегти зміни' : 'Створити чернетку'}
+                Зберегти зміни
               </Button>
-              <ActionLink href={project ? projectHref(project.id) : root + '/projects'}>
-                Скасувати
-              </ActionLink>
+              <ActionLink href={projectHref(project.id)}>Скасувати</ActionLink>
             </div>
           )}
         </div>

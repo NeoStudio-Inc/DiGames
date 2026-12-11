@@ -36,7 +36,7 @@ export function ProjectDetail({
   const details = [
     ['Розробник', metadata.studio],
     ['Категорія', metadata.category],
-    ['Жанри', metadata.genres.join(', ')],
+    [project.kind === 'game' ? 'Жанри' : 'Типи застосунку', metadata.genres.join(', ')],
     ['Платформи', metadata.platforms.join(', ')],
     ['Мови', metadata.languages.join(', ')],
     ['Віковий рейтинг', metadata.ageRating],

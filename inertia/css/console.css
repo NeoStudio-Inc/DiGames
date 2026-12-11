@@ -188,6 +188,24 @@
 .dc-grid {
   align-items: start;
 }
+.dc-catalog-options {
+  display: grid;
+  gap: 4px;
+  max-height: 192px;
+  overflow-y: auto;
+  margin-top: 6px;
+  padding: 8px;
+  border: 1px solid var(--dc-border);
+  border-radius: 8px;
+  background: var(--dc-canvas);
+  scrollbar-color: var(--dc-border) transparent;
+}
+.dc-catalog-options .ant-checkbox-wrapper {
+  min-height: 28px;
+  align-items: center;
+  margin-inline-start: 0;
+  overflow-wrap: anywhere;
+}
 .dc-kpis {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }

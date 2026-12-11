@@ -10,7 +10,15 @@ import {
   projectMessages,
   transitionProjectValidator,
   updateProjectValidator,
+  validateProjectCatalog,
 } from '#validators/project'
+import {
+  ageRatings,
+  languages,
+  maxGenres,
+  platforms,
+  projectCatalog,
+} from '#validators/project_catalog'
 
 const projectsPath = '/developers/console/projects'
 const messagesProvider = projectMessages
@@ -65,6 +73,9 @@ export default class ProjectsController {
     return inertia.render('developer_console', {
       projects: projects.map((item) => item.forDeveloper()),
       project: project?.forDeveloper() ?? null,
+      catalog: project
+        ? { ageRatings, languages, maxGenres, platforms, kinds: projectCatalog }
+        : null,
       reviews: reviews.map((review) => review.forDeveloper()),
       canRepublish: !!project && canRepublish(project, reviews),
       canModerate: owner.isModerator,
@@ -104,6 +115,7 @@ export default class ProjectsController {
       .where('ownerId', owner.id)
       .firstOrFail()
     const input = await request.validateUsing(updateProjectValidator, { messagesProvider })
+    validateProjectCatalog(input, project)
     const data = projectData(input, project.metadata)
     try {
       const changed =

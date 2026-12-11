@@ -33,6 +33,7 @@ import {
   ProjectPublication,
   ProjectSummary,
   projectHref,
+  type ProjectCatalogOptions,
 } from '~/console/project_ui'
 import { inProgress, type Project, type Review } from '~/console/project_types'
 import { Empty, Heading } from '~/console/ui'
@@ -63,6 +64,7 @@ const icons = {
 type Props = {
   projects: Project[]
   project: Project | null
+  catalog: ProjectCatalogOptions | null
   reviews: Review[]
   canRepublish: boolean
   canModerate: boolean
@@ -73,6 +75,7 @@ const projectSections = ['', 'store', 'media', 'publication']
 export default function DeveloperConsole({
   projects,
   project,
+  catalog,
   reviews,
   canModerate,
   canRepublish,
@@ -123,7 +126,14 @@ export default function DeveloperConsole({
       )
     if (project) {
       if (!section) return <ProjectSummary project={project} />
-      if (section === 'store') return <ProjectEditor key={project.version} project={project} />
+      if (section === 'store' && catalog)
+        return (
+          <ProjectEditor
+            key={`${project.id}-${project.version}`}
+            project={project}
+            options={catalog}
+          />
+        )
       if (section === 'media') return <ProjectMedia project={project} />
       if (section === 'publication')
         return (

@@ -96,7 +96,11 @@ function ReviewDetail({
                 { key: 'studio', label: 'Студія', children: metadata.studio },
                 { key: 'category', label: 'Категорія', children: metadata.category },
                 { key: 'age', label: 'Віковий рейтинг', children: metadata.ageRating || '—' },
-                { key: 'genres', label: 'Жанри', children: metadata.genres.join(', ') || '—' },
+                {
+                  key: 'genres',
+                  label: snapshot.kind === 'game' ? 'Жанри' : 'Типи застосунку',
+                  children: metadata.genres.join(', ') || '—',
+                },
                 {
                   key: 'platforms',
                   label: 'Платформи',
