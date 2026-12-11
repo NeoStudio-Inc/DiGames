@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { inProgress, kindLabels, type PublicProject } from '~/console/project_types'
+import { graphiteColors, graphiteStyle } from '~/components/graphite_theme'
 import { Brand } from '~/storefront/ui'
 import '../css/developers.css'
 import '../css/storefront.css'
@@ -109,6 +110,13 @@ export default function Home({ projects, selected, search, page, lastPage }: Pro
   const input = useRef<HTMLInputElement>(null)
   const [searchOpen, setSearchOpen] = useState(false)
   const user = props.user
+  const [dark] = useState(() => {
+    try {
+      return localStorage.getItem('digames-console-theme') !== 'light'
+    } catch {
+      return true
+    }
+  })
   useEffect(() => {
     function shortcut(event: KeyboardEvent) {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
@@ -158,7 +166,11 @@ export default function Home({ projects, selected, search, page, lastPage }: Pro
     )
   }
   return (
-    <div className="dg-page sf-page" lang="uk">
+    <div
+      className={selected ? 'dg-page sf-page sf-graphite' : 'dg-page sf-page'}
+      style={selected ? graphiteStyle(graphiteColors(dark)) : undefined}
+      lang="uk"
+    >
       <Head title={selected ? selected.name + ' · Дігеймс' : 'Дігеймс · Ігри та застосунки'}>
         <meta
           name="description"
@@ -268,72 +280,101 @@ export default function Home({ projects, selected, search, page, lastPage }: Pro
             <Link className="sf-more" href="/catalog">
               <ArrowLeft size={16} /> До каталогу
             </Link>
-            <article className="sf-real-detail">
-              <ProjectCover project={selected} featured />
-              <div className="sf-real-detail-body">
-                <span className="dg-badge">
-                  {kindLabels[selected.kind]} · {selected.metadata.category}
-                </span>
-                <h1>{selected.name}</h1>
-                <p>{selected.metadata.studio}</p>
-                <h2>{selected.metadata.summary}</h2>
-                <p className="sf-real-description">{selected.metadata.description}</p>
-                <dl className="sf-real-specs">
-                  {[
-                    ['Жанри', selected.metadata.genres.join(', ')],
-                    ['Платформи', selected.metadata.platforms.join(', ')],
-                    ['Мови', selected.metadata.languages.join(', ')],
-                    ['Віковий рейтинг', selected.metadata.ageRating],
-                  ]
-                    .filter(([, value]) => value)
-                    .map(([label, value]) => (
-                      <div key={label}>
-                        <dt>{label}</dt>
-                        <dd>{value}</dd>
-                      </div>
-                    ))}
-                </dl>
-                <div className="sf-quick">
-                  {selected.metadata.website && (
-                    <a href={selected.metadata.website} target="_blank" rel="noreferrer">
-                      Сайт проєкту <ExternalLink size={15} />
-                    </a>
-                  )}
-                  {selected.metadata.trailerUrl &&
-                    !selected.metadata.trailerUrl.startsWith('/project-media/') && (
-                      <a href={selected.metadata.trailerUrl} target="_blank" rel="noreferrer">
-                        Трейлер <ExternalLink size={15} />
+            <article className="sf-project-page">
+              <section className="sf-project-hero">
+                <div className="sf-project-intro">
+                  <span className="dg-badge">
+                    {kindLabels[selected.kind]} · {selected.metadata.category}
+                  </span>
+                  <div className="sf-project-identity">
+                    {selected.metadata.iconUrl && (
+                      <img
+                        src={selected.metadata.iconUrl}
+                        alt=""
+                        onError={(event) => {
+                          event.currentTarget.hidden = true
+                        }}
+                      />
+                    )}
+                    <h1>{selected.name}</h1>
+                  </div>
+                  <p>{selected.metadata.studio}</p>
+                  <p className="sf-project-summary">{selected.metadata.summary}</p>
+                  <div className="sf-quick">
+                    {selected.metadata.website && (
+                      <a href={selected.metadata.website} target="_blank" rel="noreferrer">
+                        Сайт проєкту <ExternalLink size={15} />
                       </a>
                     )}
-                  <button type="button" onClick={() => setNotice(true)}>
-                    <Heart size={15} /> До обраного
-                  </button>
-                </div>
-                {selected.metadata.trailerUrl?.startsWith('/project-media/') && (
-                  <video
-                    className="sf-project-trailer"
-                    src={selected.metadata.trailerUrl}
-                    controls
-                    playsInline
-                    preload="metadata"
-                    aria-label="Трейлер проєкту"
-                  />
-                )}
-                {selected.metadata.screenshotUrls.length > 0 && (
-                  <div className="sf-real-gallery">
-                    {selected.metadata.screenshotUrls.map((src, index) => (
-                      <a key={src} href={src} target="_blank" rel="noreferrer">
-                        <img
-                          src={src}
-                          alt={'Скриншот ' + (index + 1)}
-                          referrerPolicy="no-referrer"
-                          loading="lazy"
-                        />
-                      </a>
-                    ))}
+                    {selected.metadata.trailerUrl &&
+                      !selected.metadata.trailerUrl.startsWith('/project-media/') && (
+                        <a href={selected.metadata.trailerUrl} target="_blank" rel="noreferrer">
+                          Трейлер <ExternalLink size={15} />
+                        </a>
+                      )}
+                    <button type="button" onClick={() => setNotice(true)}>
+                      <Heart size={15} /> До обраного
+                    </button>
                   </div>
+                </div>
+                {(selected.metadata.bannerUrl || selected.metadata.coverUrl) && (
+                  <ProjectCover project={selected} featured />
                 )}
+              </section>
+              <div className="sf-project-details">
+                <section className="sf-project-panel">
+                  <h2>Про проєкт</h2>{' '}
+                  <p className="sf-real-description">{selected.metadata.description}</p>
+                </section>
+                <section className="sf-project-panel">
+                  <h2>Відомості</h2>{' '}
+                  <dl className="sf-real-specs">
+                    {[
+                      ['Жанри', selected.metadata.genres.join(', ')],
+                      ['Платформи', selected.metadata.platforms.join(', ')],
+                      ['Мови', selected.metadata.languages.join(', ')],
+                      ['Віковий рейтинг', selected.metadata.ageRating],
+                    ]
+                      .filter(([, value]) => value)
+                      .map(([label, value]) => (
+                        <div key={label}>
+                          <dt>{label}</dt>
+                          <dd>{value}</dd>
+                        </div>
+                      ))}
+                  </dl>
+                </section>
               </div>
+              {(selected.metadata.trailerUrl?.startsWith('/project-media/') ||
+                selected.metadata.screenshotUrls.length > 0) && (
+                <section className="sf-project-panel sf-project-media">
+                  <h2>Медіа</h2>
+                  {selected.metadata.trailerUrl?.startsWith('/project-media/') && (
+                    <video
+                      className="sf-project-trailer"
+                      src={selected.metadata.trailerUrl}
+                      controls
+                      playsInline
+                      preload="metadata"
+                      aria-label="Трейлер проєкту"
+                    />
+                  )}
+                  {selected.metadata.screenshotUrls.length > 0 && (
+                    <div className="sf-real-gallery">
+                      {selected.metadata.screenshotUrls.map((src, index) => (
+                        <a key={src} href={src} target="_blank" rel="noreferrer">
+                          <img
+                            src={src}
+                            alt={'Скриншот ' + (index + 1)}
+                            referrerPolicy="no-referrer"
+                            loading="lazy"
+                          />
+                        </a>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              )}
             </article>
           </div>
         ) : browse.includes(path) ? (
