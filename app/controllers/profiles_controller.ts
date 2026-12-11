@@ -101,10 +101,10 @@ export default class ProfilesController {
     session.flash(
       granted ? 'success' : 'error',
       granted
-        ? 'Продукт є у вашій бібліотеці.'
+        ? 'Продукт додано до вашої бібліотеки.'
         : 'Для цього продукту безкоштовне отримання недоступне.'
     )
-    return response.redirect().back('/library')
+    return response.redirect().toPath(`/catalog/${params.project}`)
   }
 
   async purchase({ auth, params, response, session }: HttpContext) {
@@ -144,14 +144,14 @@ export default class ProfilesController {
       return granted ? ('purchased' as const) : ('blocked' as const)
     })
     const messages = {
-      purchased: 'Продукт придбано та додано до вашої бібліотеки.',
+      purchased: 'Покупку успішно оформлено! Продукт додано до вашої бібліотеки.',
       already_owned: 'Цей продукт уже є у вашій бібліотеці.',
-      insufficient: 'Недостатньо коштів на балансі. Поповніть баланс у розділі «Баланс та історія».',
+      insufficient: 'Недостатньо коштів на балансі для покупки цього продукту.',
       not_paid: 'Цей продукт недоступний для покупки за баланс.',
-      blocked: 'Для цього продукту вже існує запис ліцензії.',
+      blocked: 'Для цього продукту вже існує неактивний або заблокований запис ліцензії.',
     }
     session.flash(outcome === 'purchased' ? 'success' : 'error', messages[outcome])
-    return response.redirect().back('/library')
+    return response.redirect().toPath(`/catalog/${params.project}`)
   }
 
   async libraryVisibility({ auth, params, request, response }: HttpContext) {

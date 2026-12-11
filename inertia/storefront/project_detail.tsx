@@ -1,4 +1,5 @@
 import {
+  CircleAlert,
   Download,
   ExternalLink,
   Gamepad2,
@@ -9,10 +10,14 @@ import {
   MessageCircle,
   Monitor,
   Newspaper,
+  ShoppingBag,
   Star,
+  Wallet,
+  X,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link } from '@adonisjs/inertia/react'
+import { router } from '@inertiajs/react'
 import { hryvnia } from '~/console/model'
 import {
   inProgress,
@@ -43,6 +48,7 @@ export function ProjectDetail({
   reportProjectId,
   hasLicense,
   loggedIn,
+  userBalanceUah,
   onFavorite,
 }: {
   project: PublicProject
@@ -54,10 +60,13 @@ export function ProjectDetail({
   reportProjectId: number | null
   hasLicense: boolean
   loggedIn: boolean
+  userBalanceUah: number
   onFavorite: () => void
 }) {
   const tabs = projectTabs.filter(({ id }) => id !== 'downloads' || downloads.length > 0)
   const [selectedTab, setSelectedTab] = useState<(typeof projectTabs)[number]['id']>('overview')
+  const [purchasing, setPurchasing] = useState(false)
+  const purchaseDialog = useRef<HTMLDialogElement>(null)
   const activeTab = Math.max(
     0,
     tabs.findIndex(({ id }) => id === selectedTab)
@@ -66,6 +75,8 @@ export function ProjectDetail({
   const artwork = metadata.bannerUrl || metadata.coverUrl
   const localTrailer = metadata.trailerUrl?.startsWith('/project-media/')
   const ProjectIcon = project.kind === 'game' ? Gamepad2 : Monitor
+  const shortfall = Math.max(0, project.finalPriceUah - userBalanceUah)
+  const remainingBalance = userBalanceUah - project.finalPriceUah
   const priceText =
     project.distribution === 'paid'
       ? project.activeDiscountPercent > 0
@@ -81,6 +92,30 @@ export function ProjectDetail({
     ['Мови', metadata.languages.join(', ')],
     ['Віковий рейтинг', metadata.ageRating],
   ].filter(([, value]) => value)
+
+  function openPurchaseModal() {
+    purchaseDialog.current?.showModal()
+  }
+
+  function closePurchaseModal() {
+    if (!purchasing) purchaseDialog.current?.close()
+  }
+
+  function confirmPurchase() {
+    if (purchasing || shortfall > 0) return
+    router.post(
+      `/catalog/${project.slug}/purchase`,
+      {},
+      {
+        preserveScroll: true,
+        onStart: () => setPurchasing(true),
+        onFinish: () => {
+          setPurchasing(false)
+          purchaseDialog.current?.close()
+        },
+      }
+    )
+  }
 
   return (
     <article className="sf-project-page">
@@ -152,16 +187,17 @@ export function ProjectDetail({
             {!hasLicense &&
               project.distribution === 'paid' &&
               (loggedIn ? (
-                <Link
+                <button
                   className="dg-button dg-primary"
-                  href={`/catalog/${project.slug}/purchase`}
-                  method="post"
-                  as="button"
-                  preserveScroll
+                  type="button"
+                  onClick={openPurchaseModal}
                 >
+                  <ShoppingBag size={16} aria-hidden />
                   Придбати за {hryvnia(project.finalPriceUah)}
-                  {project.activeDiscountPercent > 0 ? ` (−${project.activeDiscountPercent}%)` : ''}
-                </Link>
+                  {project.activeDiscountPercent > 0 && (
+                    <span className="sf-discount-pill">−{project.activeDiscountPercent}%</span>
+                  )}
+                </button>
               ) : (
                 <Link className="dg-button dg-primary" href="/login">
                   Увійти, щоб придбати ({hryvnia(project.finalPriceUah)})
@@ -183,6 +219,109 @@ export function ProjectDetail({
           </div>
         </div>
       </header>
+
+      {loggedIn && !hasLicense && project.distribution === 'paid' && (
+        <dialog
+          ref={purchaseDialog}
+          className="sf-modal"
+          aria-labelledby="purchase-confirm-title"
+        >
+          <div className="sf-modal-head">
+            <h2 id="purchase-confirm-title">Підтвердження покупки</h2>
+            <button
+              type="button"
+              className="sf-report-trigger"
+              aria-label="Закрити"
+              onClick={closePurchaseModal}
+            >
+              <X size={18} />
+            </button>
+          </div>
+          <div className="sf-modal-body">
+            <div className="sf-purchase-product">
+              <strong>{project.name}</strong>
+              <small>
+                {kindLabels[project.kind]}
+                {metadata.studio ? ` · ${metadata.studio}` : ''}
+              </small>
+            </div>
+            <dl className="sf-purchase-breakdown">
+              {project.activeDiscountPercent > 0 && (
+                <>
+                  <div>
+                    <dt>Звичайна ціна</dt>
+                    <dd>
+                      <del>{hryvnia(project.priceUah)}</del>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Знижка</dt>
+                    <dd className="sf-text-positive">−{project.activeDiscountPercent}%</dd>
+                  </div>
+                </>
+              )}
+              <div className="sf-purchase-total">
+                <dt>До сплати</dt>
+                <dd>{hryvnia(project.finalPriceUah)}</dd>
+              </div>
+              <div>
+                <dt>Ваш поточний баланс</dt>
+                <dd>{hryvnia(userBalanceUah)}</dd>
+              </div>
+              {shortfall === 0 && (
+                <div>
+                  <dt>Залишок після покупки</dt>
+                  <dd className="sf-text-positive">{hryvnia(remainingBalance)}</dd>
+                </div>
+              )}
+            </dl>
+
+            {shortfall > 0 ? (
+              <div className="sf-alert" data-kind="error" role="alert">
+                <CircleAlert size={18} aria-hidden />
+                <div>
+                  <strong>Недостатньо коштів на балансі</strong>
+                  <p>
+                    Для покупки бракує ще <strong>{hryvnia(shortfall)}</strong>. Поповніть баланс у
+                    кабінеті, щоб придбати цей продукт.
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <p className="sf-modal-note">
+                Кошти буде списано з вашого балансу Дігеймс, а ліцензія на продукт миттєво з’явиться
+                у вашій бібліотеці.
+              </p>
+            )}
+
+            <div className="sf-modal-actions">
+              {shortfall > 0 ? (
+                <Link className="dg-button dg-primary" href="/balance">
+                  <Wallet size={16} aria-hidden /> Поповнити баланс
+                </Link>
+              ) : (
+                <button
+                  className="dg-button dg-primary"
+                  type="button"
+                  disabled={purchasing}
+                  onClick={confirmPurchase}
+                >
+                  {purchasing ? 'Оформлення…' : `Підтвердити покупку · ${hryvnia(project.finalPriceUah)}`}
+                </button>
+              )}
+              <button
+                className="dg-button sf-modal-cancel"
+                type="button"
+                disabled={purchasing}
+                onClick={closePurchaseModal}
+              >
+                Скасувати
+              </button>
+            </div>
+          </div>
+        </dialog>
+      )}
+
       {reportProjectId && (
         <div className="sf-project-report">
           <ReportAction kind="project" id={reportProjectId} />
@@ -310,7 +449,9 @@ export function ProjectDetail({
                 releases={downloads}
                 hasLicense={hasLicense}
                 paid={project.distribution === 'paid'}
+                priceUah={project.finalPriceUah}
                 loggedIn={loggedIn}
+                onPurchase={openPurchaseModal}
               />
             ) : (
               <div className="sf-project-placeholder">
@@ -332,13 +473,17 @@ function Downloads({
   releases,
   hasLicense,
   paid,
+  priceUah,
   loggedIn,
+  onPurchase,
 }: {
   slug: string
   releases: PublicRelease[]
   hasLicense: boolean
   paid: boolean
+  priceUah: number
   loggedIn: boolean
+  onPurchase: () => void
 }) {
   const platforms = [...new Set(releases.map(({ platform }) => platform))]
   const priority = Object.keys(channels)
@@ -365,9 +510,14 @@ function Downloads({
                     Увійти для завантаження
                   </Link>
                 ) : !hasLicense && paid ? (
-                  <Link className="dg-button" href="/library">
-                    Активувати ліцензію
-                  </Link>
+                  <div className="sf-project-actions">
+                    <button className="dg-button dg-primary" type="button" onClick={onPurchase}>
+                      Придбати ({hryvnia(priceUah)})
+                    </button>
+                    <Link className="dg-button" href="/library">
+                      Маю ключ активації
+                    </Link>
+                  </div>
                 ) : !hasLicense ? (
                   <Link
                     className="dg-button dg-primary"

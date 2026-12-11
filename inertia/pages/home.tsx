@@ -4,6 +4,8 @@ import {
   ArrowLeft,
   ArrowRight,
   Bell,
+  CircleAlert,
+  CircleCheck,
   Gamepad2,
   Grid2X2,
   Heart,
@@ -11,9 +13,11 @@ import {
   Monitor,
   Search,
   ShoppingBag,
+  Wallet,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
+import FlashToasts from '~/components/flash_toasts'
 import { hryvnia } from '~/console/model'
 import { inProgress, kindLabels, type PublicProject } from '~/console/project_types'
 import { graphiteColors, graphiteStyle } from '~/components/graphite_theme'
@@ -213,8 +217,10 @@ export default function Home({
   const [q, setQ] = useState(search)
   const [notice, setNotice] = useState(false)
   const input = useRef<HTMLInputElement>(null)
+  const accountMenu = useRef<HTMLDetailsElement>(null)
   const [searchOpen, setSearchOpen] = useState(false)
   const user = props.user
+  const userBalanceUah = Number(user?.balanceUah ?? 0)
   const [dark] = useState(() => {
     try {
       return localStorage.getItem('digames-console-theme') !== 'light'
@@ -230,9 +236,10 @@ export default function Home({
       }
     }
     document.documentElement.lang = 'uk'
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light'
     window.addEventListener('keydown', shortcut)
     return () => window.removeEventListener('keydown', shortcut)
-  }, [])
+  }, [dark])
   useEffect(() => {
     if (!notice) return
     const timer = window.setTimeout(() => setNotice(false), 3000)
@@ -241,6 +248,9 @@ export default function Home({
   useEffect(() => {
     if (searchOpen) input.current?.focus()
   }, [searchOpen])
+  function closeAccountMenu() {
+    if (accountMenu.current) accountMenu.current.open = false
+  }
   function searchForm(inHeader = false) {
     return (
       <form
@@ -286,6 +296,7 @@ export default function Home({
           }
         />
       </Head>
+      <FlashToasts />
       <a className="dg-skip" href="#sf-main">
         До основного вмісту
       </a>
@@ -318,6 +329,12 @@ export default function Home({
             >
               <Search size={20} />
             </button>
+            {user && (
+              <Link className="sf-balance-chip sf-desktop" href="/balance" title="Баланс та історія">
+                <Wallet size={15} aria-hidden />
+                {hryvnia(userBalanceUah)}
+              </Link>
+            )}
             {accessoryActions.map(([label, Icon]) => (
               <button
                 key={label}
@@ -329,12 +346,12 @@ export default function Home({
               </button>
             ))}
             {user ? (
-              <details className="sf-account">
+              <details className="sf-account" ref={accountMenu}>
                 <summary aria-label="Меню профілю">
                   {(user.fullName || user.email).slice(0, 2).toUpperCase()}
                 </summary>
-                <div>
-                  <Link href="/balance">Баланс · {hryvnia(Number(user.balanceUah ?? 0))}</Link>
+                <div onClick={closeAccountMenu}>
+                  <Link href="/balance">Баланс · {hryvnia(userBalanceUah)}</Link>
                   <Link href="/developers/console">Кабінет розробника</Link>
                   {user.isModerator && <Link href="/moderation/projects">Консоль модерації</Link>}
                   <Link href="/profile">Профіль</Link>
@@ -355,10 +372,26 @@ export default function Home({
         {searchOpen && <div className="dg-wrap sf-real-header-search">{searchForm(true)}</div>}
       </header>
       <main id="sf-main">
-        {(flash.error || flash.success) && (
-          <p className="dg-wrap sf-real-empty" role={flash.error ? 'alert' : 'status'}>
-            {flash.error || flash.success}
-          </p>
+        {flash.error && (
+          <div className="dg-wrap sf-flash-wrap">
+            <div className="sf-alert" data-kind="error" role="alert">
+              <CircleAlert size={18} aria-hidden />
+              <span>{flash.error}</span>
+              {flash.error.toLowerCase().includes('баланс') && (
+                <Link className="dg-button dg-primary sf-alert-action" href="/balance">
+                  Поповнити баланс
+                </Link>
+              )}
+            </div>
+          </div>
+        )}
+        {flash.success && (
+          <div className="dg-wrap sf-flash-wrap">
+            <div className="sf-alert" data-kind="success" role="status">
+              <CircleCheck size={18} aria-hidden />
+              <span>{flash.success}</span>
+            </div>
+          </div>
         )}
         {path === '/' && (
           <section className="sf-hero">
@@ -403,6 +436,7 @@ export default function Home({
               reportProjectId={reportProjectId}
               hasLicense={hasLicense}
               loggedIn={!!user}
+              userBalanceUah={userBalanceUah}
               onFavorite={() => setNotice(true)}
             />
           </div>
