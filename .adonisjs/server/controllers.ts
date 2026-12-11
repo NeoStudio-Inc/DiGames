@@ -10,6 +10,7 @@ export const controllers = {
   Profiles: () => import('#controllers/profiles_controller'),
   ProjectMedia: () => import('#controllers/project_media_controller'),
   ProjectModeration: () => import('#controllers/project_moderation_controller'),
+  ProjectReleases: () => import('#controllers/project_releases_controller'),
   Projects: () => import('#controllers/projects_controller'),
   Session: () => import('#controllers/session_controller'),
   Storefront: () => import('#controllers/storefront_controller'),

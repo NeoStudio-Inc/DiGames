@@ -65,7 +65,8 @@
 }
 .sf-personal-form input:not([type='checkbox']),
 .sf-personal-form textarea,
-.sf-report-menu select {
+.sf-report-menu select,
+.sf-report-menu textarea {
   width: 100%;
   padding: 8px 10px;
   border: 1px solid var(--dg-line);
@@ -180,6 +181,9 @@
 }
 .sf-report-menu form button {
   justify-self: start;
+}
+.sf-project-report-label {
+  padding-inline: 6px;
 }
 .sf-error-panel {
   width: min(100%, 640px);

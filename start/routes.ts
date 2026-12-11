@@ -19,6 +19,7 @@ const UserReviews = () => import('#controllers/user_reviews_controller')
 const Profiles = () => import('#controllers/profiles_controller')
 const Messages = () => import('#controllers/messages_controller')
 const Reports = () => import('#controllers/content_reports_controller')
+const Releases = () => import('#controllers/project_releases_controller')
 
 router.get('/', [Storefront, 'index']).as('home')
 for (const section of [
@@ -37,6 +38,9 @@ for (const section of [
   router.get('/' + section, [Storefront, 'index']).as('storefront.' + section)
 }
 router.get('/catalog/:project', [Storefront, 'index']).as('storefront.project')
+router
+  .get('/catalog/:project/downloads/:releaseId', [Releases, 'download'])
+  .where('releaseId', router.matchers.number())
 router.get('/users/:id', [Profiles, 'show']).where('id', router.matchers.number())
 router.get('/users/:id/avatar', [Profiles, 'avatar']).where('id', router.matchers.number())
 router
@@ -70,6 +74,17 @@ router
     router.post('/messages/:id', [Messages, 'send']).where('id', router.matchers.number())
     router.post('/reports/:kind/:id', [Reports, 'store']).where('id', router.matchers.number())
     router.get('/moderation/reports', [Reports, 'index'])
+    router.get('/moderation/releases', [Releases, 'moderation'])
+    router
+      .post('/moderation/releases/:releaseId', [Releases, 'decide'])
+      .where('releaseId', router.matchers.number())
+    router
+      .post('/developers/console/projects/:id/versions', [Releases, 'store'])
+      .where('id', router.matchers.number())
+    router
+      .post('/developers/console/projects/:id/versions/:releaseId', [Releases, 'change'])
+      .where('id', router.matchers.number())
+      .where('releaseId', router.matchers.number())
     router
       .post('/moderation/reports/:id', [Reports, 'decide'])
       .where('id', router.matchers.number())

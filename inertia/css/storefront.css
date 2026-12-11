@@ -64,6 +64,35 @@
 .sf-project-page {
   margin-top: 16px;
 }
+.sf-project-report {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 8px;
+}
+.sf-downloads {
+  display: grid;
+  gap: 16px;
+}
+.sf-release-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+  padding: 16px;
+  border: 1px solid var(--dg-line);
+  border-radius: 10px;
+  background: var(--dc-panel);
+}
+.sf-release-row > div {
+  flex: 1 1 220px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sf-release-row h4 {
+  margin: 2px 0 6px;
+}
 .sf-project-hero {
   position: relative;
   isolation: isolate;

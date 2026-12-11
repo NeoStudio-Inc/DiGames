@@ -4,9 +4,20 @@ import db from '@adonisjs/lucid/services/db'
 import vine from '@vinejs/vine'
 import { DateTime } from 'luxon'
 import User from '#models/user'
+import Project from '#models/project'
 
 const reasons = ['spam', 'harassment', 'hate', 'scam', 'privacy', 'other'] as const
 const reportInput = vine.create({ reason: vine.enum(reasons) })
+const projectReportInput = vine.create({
+  reason: vine.enum([
+    'malware',
+    'broken_download',
+    'misleading',
+    'inappropriate',
+    'other',
+  ] as const),
+  description: vine.string().trim().minLength(1).maxLength(2000),
+})
 const decisionInput = vine.create({
   decision: vine.enum(['dismiss', 'remove', 'remove_block'] as const),
   duration: vine.enum(['1', '7', '30', 'permanent'] as const).optional(),
@@ -15,8 +26,11 @@ const decisionInput = vine.create({
 export default class ContentReportsController {
   async store({ auth, params, request, response, session }: HttpContext) {
     const reporter = auth.getUserOrFail()
-    const { reason } = await request.validateUsing(reportInput)
     const kind = params.kind
+    const input =
+      kind === 'project'
+        ? await request.validateUsing(projectReportInput)
+        : await request.validateUsing(reportInput)
     let authorId: number
     let snapshot: string
     if (kind === 'review') {
@@ -40,6 +54,14 @@ export default class ContentReportsController {
         .firstOrFail()
       authorId = message.sender_id
       snapshot = message.body
+    } else if (kind === 'project') {
+      const project = await Project.query()
+        .where('id', params.id)
+        .whereNotNull('publishedAt')
+        .whereNot('ownerId', reporter.id)
+        .firstOrFail()
+      authorId = project.ownerId
+      snapshot = project.forStorefront().name
     } else {
       throw new Exception('Тип скарги не знайдено.', { status: 404 })
     }
@@ -50,7 +72,8 @@ export default class ContentReportsController {
         author_id: authorId,
         kind,
         target_id: Number(params.id),
-        reason,
+        reason: input.reason,
+        description: 'description' in input ? input.description : null,
         snapshot,
         created_at: DateTime.utc().toSQL({ includeOffset: false }),
       })
@@ -76,12 +99,26 @@ export default class ContentReportsController {
       )
       .orderBy('report.id', history ? 'desc' : 'asc')
       .paginate(page, 25)
+    const projects = await Project.query()
+      .whereIn(
+        'id',
+        reports
+          .all()
+          .filter((report) => report.kind === 'project')
+          .map((report) => Number(report.target_id))
+      )
+      .whereNotNull('publishedAt')
+      .select('id', 'publishedSlug')
+    const projectSlugs = new Map(projects.map((project) => [project.id, project.publishedSlug]))
     return inertia.render('moderation_reports', {
       reports: reports.all().map((row) => ({
         id: Number(row.id),
         kind: row.kind,
         reason: row.reason,
         snapshot: row.snapshot,
+        description: row.description ?? null,
+        projectSlug:
+          row.kind === 'project' ? (projectSlugs.get(Number(row.target_id)) ?? null) : null,
         author: row.author_name || 'Гравець',
         decision: row.decision,
         duration: row.block_duration,
@@ -112,6 +149,11 @@ export default class ContentReportsController {
         throw new Exception('Цю скаргу має розглянути інший модератор.', { status: 403 })
       }
       if (report.decided_at) return
+      if (report.kind === 'project' && decision !== 'dismiss') {
+        throw new Exception('Для скарги на проєкт доступне лише закриття розгляду.', {
+          status: 422,
+        })
+      }
       const now = DateTime.utc()
       const timestamp = now.toSQL({ includeOffset: false })
       if (decision !== 'dismiss') {

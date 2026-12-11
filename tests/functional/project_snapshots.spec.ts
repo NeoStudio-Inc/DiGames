@@ -162,6 +162,7 @@ test.group('Project snapshots', (group) => {
 
   group.each.setup(async () => {
     await db.from('content_reports').delete()
+    await db.from('project_releases').delete()
     await db.from('direct_messages').delete()
     await db.from('library_entries').delete()
     await db.from('user_reviews').delete()
@@ -539,5 +540,99 @@ test.group('Project snapshots', (group) => {
     assert.equal((await db.from('user_reviews').firstOrFail()).status, 'removed')
     assert.isNull((await guest.getPage(projectPath)).page?.props.avgRating)
     assert.isFalse((await User.findOrFail(writer.id)).interactionsBlocked)
+  })
+
+  test('exposes only approved releases and permits one rollback per branch', async ({ assert }) => {
+    const password = 'Release-fixture-password'
+    const developer = await User.create({ email: 'releases@example.test', password })
+    const moderator = await User.create({
+      email: 'release-mod@example.test',
+      password,
+      isModerator: true,
+    })
+    const dev = new TestSession(baseUrl)
+    const mod = new TestSession(baseUrl)
+    const guest = new TestSession(baseUrl)
+    await dev.login(developer.email, password)
+    await mod.login(moderator.email, password)
+    await guest.initInertia()
+    const snapshot = {
+      name: 'Release Game',
+      slug: 'release-game',
+      kind: 'game' as const,
+      metadata: {
+        ...validMetadataPayload(1),
+        iconUrl: null,
+        coverUrl: null,
+        bannerUrl: null,
+        screenshotUrls: [],
+        trailerUrl: null,
+      },
+    }
+    const project = await Project.create({
+      ...snapshot,
+      ownerId: developer.id,
+      status: 'published',
+      version: 1,
+      publishedAt: DateTime.utc(),
+      publishedName: snapshot.name,
+      publishedSlug: snapshot.slug,
+      publishedKind: 'game',
+      publishedSnapshot: snapshot,
+    })
+    const consolePath = `/developers/console/projects/${project.id}/versions`
+    const publicPath = '/catalog/release-game'
+    const payload = {
+      platform: 'Windows',
+      channel: 'stable',
+      title: 'Оновлення',
+      notes: 'Виправлено запуск.',
+      version: '1.0.0',
+      downloadUrl: 'https://example.org/game.exe?token=a%2Bz',
+      moderatorNote: 'Temporary fixture login',
+    }
+    assert.deepEqual((await guest.getPage(publicPath)).page?.props.downloads, [])
+    await dev.postJson(consolePath, { ...payload, platform: 'Android' })
+    assert.lengthOf(await db.from('project_releases'), 0)
+    const approve = async (version: string, channel = 'stable') => {
+      await dev.postJson(consolePath, { ...payload, version, channel })
+      const release = await db.from('project_releases').orderBy('id', 'desc').firstOrFail()
+      assert.equal(release.status, 'pending')
+      assert.equal(await guest.getStatus(`${publicPath}/downloads/${release.id}`), 404)
+      await mod.postJson(`/moderation/releases/${release.id}`, { decision: 'approve' })
+      return Number(release.id)
+    }
+    const oldest = await approve('1.0.0')
+    const previous = await approve('1.1.0')
+    const latest = await approve('1.2.0')
+    const beta = await approve('1.3.0-beta', 'beta')
+    const live = (await guest.getPage(publicPath)).page?.props.downloads
+    assert.deepEqual(
+      live.map((item: { id: number }) => item.id),
+      [beta, latest]
+    )
+    assert.notProperty(live[0], 'moderatorNote')
+    const download = await fetch(`${baseUrl}${publicPath}/downloads/${latest}`, {
+      redirect: 'manual',
+    })
+    assert.equal(download.status, 302)
+    assert.equal(download.headers.get('location'), payload.downloadUrl)
+    await dev.postJson(`${consolePath}/${latest}`, { action: 'rollback' })
+    await dev.postJson(`${consolePath}/${previous}`, { action: 'rollback' })
+    assert.deepEqual(
+      (await guest.getPage(publicPath)).page?.props.downloads.map(
+        (item: { id: number }) => item.id
+      ),
+      [beta, previous]
+    )
+    assert.equal(await guest.getStatus(`${publicPath}/downloads/${oldest}`), 404)
+    assert.equal(await guest.getStatus(`${publicPath}/downloads/${latest}`), 404)
+    await mod.postJson(`/reports/project/${project.id}`, {
+      reason: 'broken_download',
+      description: 'Інсталятор не запускається.',
+    })
+    const report = await db.from('content_reports').where('kind', 'project').firstOrFail()
+    assert.equal(report.description, 'Інсталятор не запускається.')
+    assert.equal(await guest.getStatus(publicPath), 200)
   })
 })

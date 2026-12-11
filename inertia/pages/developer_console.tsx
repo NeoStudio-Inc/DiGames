@@ -39,6 +39,8 @@ import {
   type ProjectCatalogOptions,
 } from '~/console/project_ui'
 import { ProjectReviews } from '~/console/project_reviews'
+import { ProjectReleases } from '~/console/project_releases'
+import type { ConsoleRelease } from '~/console/release_types'
 import {
   inProgress,
   type Project,
@@ -81,9 +83,10 @@ type Props = {
   canRepublish: boolean
   canModerate: boolean
   userReviews: UserReviewForDeveloper[]
+  releases: ConsoleRelease[]
 }
 const globalSections = ['', 'projects', 'docs']
-const projectSections = ['', 'store', 'media', 'publication', 'reviews']
+const projectSections = ['', 'store', 'media', 'publication', 'reviews', 'versions']
 
 export default function DeveloperConsole({
   projects,
@@ -93,6 +96,7 @@ export default function DeveloperConsole({
   canModerate,
   canRepublish,
   userReviews,
+  releases,
 }: Props) {
   const { url } = usePage()
   const path = url.split('?')[0].replace(/\/$/, '')
@@ -153,6 +157,7 @@ export default function DeveloperConsole({
           />
         )
       if (section === 'media') return <ProjectMedia project={project} />
+      if (section === 'versions') return <ProjectReleases project={project} releases={releases} />
       if (section === 'reviews')
         return <ProjectReviews projectId={project.id} reviews={userReviews} />
       if (section === 'publication')

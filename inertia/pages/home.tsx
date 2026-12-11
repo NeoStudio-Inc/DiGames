@@ -18,6 +18,7 @@ import { inProgress, kindLabels, type PublicProject } from '~/console/project_ty
 import { graphiteColors, graphiteStyle } from '~/components/graphite_theme'
 import { coverAccent } from '~/storefront/cover_accent'
 import { ProjectDetail } from '~/storefront/project_detail'
+import type { PublicRelease } from '~/console/release_types'
 import { Brand } from '~/storefront/ui'
 import '../css/developers.css'
 import '../css/storefront.css'
@@ -32,6 +33,8 @@ type Props = {
   myReview: import('~/console/project_types').UserReview | null
   avgRating: number | null
   totalReviews: number
+  downloads: PublicRelease[]
+  reportProjectId: number | null
 }
 const nav = [
   ['Головна', '/'],
@@ -181,6 +184,8 @@ export default function Home({
   myReview,
   avgRating,
   totalReviews,
+  downloads,
+  reportProjectId,
 }: Props) {
   const { url, props, flash } = usePage()
   const path = url.split('?')[0]
@@ -373,6 +378,8 @@ export default function Home({
               myReview={myReview}
               avgRating={avgRating}
               totalReviews={totalReviews}
+              downloads={downloads}
+              reportProjectId={reportProjectId}
               loggedIn={!!user}
               onFavorite={() => setNotice(true)}
             />

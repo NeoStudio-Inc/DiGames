@@ -12,10 +12,17 @@ import {
   Star,
 } from 'lucide-react'
 import { useState } from 'react'
-import { inProgress, kindLabels, type PublicProject, type UserReview } from '~/console/project_types'
+import {
+  inProgress,
+  kindLabels,
+  type PublicProject,
+  type UserReview,
+} from '~/console/project_types'
 import { ReviewsTab } from './reviews'
+import { channels, type PublicRelease } from '~/console/release_types'
+import { ReportAction } from './report_action'
 
-const tabs = [
+const projectTabs = [
   { id: 'overview', label: 'Огляд', icon: Info },
   { id: 'media', label: 'Медіа', icon: Images },
   { id: 'reviews', label: 'Відгуки', icon: Star },
@@ -30,6 +37,8 @@ export function ProjectDetail({
   myReview,
   avgRating,
   totalReviews,
+  downloads,
+  reportProjectId,
   loggedIn,
   onFavorite,
 }: {
@@ -38,10 +47,17 @@ export function ProjectDetail({
   myReview: UserReview | null
   avgRating: number | null
   totalReviews: number
+  downloads: PublicRelease[]
+  reportProjectId: number | null
   loggedIn: boolean
   onFavorite: () => void
 }) {
-  const [activeTab, setActiveTab] = useState(0)
+  const tabs = projectTabs.filter(({ id }) => id !== 'downloads' || downloads.length > 0)
+  const [selectedTab, setSelectedTab] = useState<(typeof projectTabs)[number]['id']>('overview')
+  const activeTab = Math.max(
+    0,
+    tabs.findIndex(({ id }) => id === selectedTab)
+  )
   const { metadata } = project
   const artwork = metadata.bannerUrl || metadata.coverUrl
   const localTrailer = metadata.trailerUrl?.startsWith('/project-media/')
@@ -116,6 +132,11 @@ export function ProjectDetail({
           </div>
         </div>
       </header>
+      {reportProjectId && (
+        <div className="sf-project-report">
+          <ReportAction kind="project" id={reportProjectId} />
+        </div>
+      )}
 
       <div className="sf-project-tabs" role="tablist" aria-label="Розділи проєкту">
         {tabs.map(({ id, label, icon: Icon }, index) => (
@@ -127,7 +148,7 @@ export function ProjectDetail({
             tabIndex={index === activeTab ? 0 : -1}
             role="tab"
             type="button"
-            onClick={() => setActiveTab(index)}
+            onClick={() => setSelectedTab(id)}
             onKeyDown={(event) => {
               const next = {
                 ArrowLeft: (index + tabs.length - 1) % tabs.length,
@@ -137,7 +158,7 @@ export function ProjectDetail({
               }[event.key]
               if (next === undefined) return
               event.preventDefault()
-              setActiveTab(next)
+              setSelectedTab(tabs[next].id)
               event.currentTarget.parentElement
                 ?.querySelector<HTMLButtonElement>(`#project-tab-${tabs[next].id}`)
                 ?.focus()
@@ -160,7 +181,8 @@ export function ProjectDetail({
           hidden={index !== activeTab}
         >
           {index === activeTab &&
-            (id === 'overview' ? (              <div className="sf-project-overview">
+            (id === 'overview' ? (
+              <div className="sf-project-overview">
                 <section>
                   <h2>Про проєкт</h2>
                   <p className="sf-real-description">
@@ -181,7 +203,8 @@ export function ProjectDetail({
                   </aside>
                 )}
               </div>
-            ) : id === 'media' ? (              <>
+            ) : id === 'media' ? (
+              <>
                 <h2>Медіа</h2>
                 {metadata.trailerUrl &&
                   (localTrailer ? (
@@ -230,6 +253,8 @@ export function ProjectDetail({
                 totalReviews={totalReviews}
                 loggedIn={loggedIn}
               />
+            ) : id === 'downloads' ? (
+              <Downloads slug={project.slug} releases={downloads} />
             ) : (
               <div className="sf-project-placeholder">
                 <LockKeyhole size={20} aria-hidden />
@@ -242,5 +267,50 @@ export function ProjectDetail({
         </section>
       ))}
     </article>
+  )
+}
+
+function Downloads({ slug, releases }: { slug: string; releases: PublicRelease[] }) {
+  const platforms = [...new Set(releases.map(({ platform }) => platform))]
+  const priority = Object.keys(channels)
+  return (
+    <div className="sf-downloads">
+      <h2>Завантаження</h2>
+      {platforms.map((platform) => (
+        <section key={platform}>
+          <h3>{platform}</h3>
+          {releases
+            .filter((release) => release.platform === platform)
+            .sort((left, right) => priority.indexOf(left.channel) - priority.indexOf(right.channel))
+            .map((release) => (
+              <article key={release.id} className="sf-release-row">
+                <div>
+                  <p>
+                    {channels[release.channel]} · {release.version}
+                  </p>
+                  <h4>{release.title}</h4>
+                  <p className="sf-real-description">{release.notes}</p>
+                </div>
+                <a
+                  className="dg-button dg-primary"
+                  href={`/catalog/${slug}/downloads/${release.id}`}
+                  target={platform === 'Web' ? '_blank' : undefined}
+                  rel="noreferrer"
+                >
+                  {platform === 'Web' ? (
+                    <>
+                      <ExternalLink size={16} aria-hidden /> Відкрити вебверсію
+                    </>
+                  ) : (
+                    <>
+                      <Download size={16} aria-hidden /> Завантажити
+                    </>
+                  )}
+                </a>
+              </article>
+            ))}
+        </section>
+      ))}
+    </div>
   )
 }

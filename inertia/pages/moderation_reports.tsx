@@ -4,21 +4,25 @@ import { Button, Card, Form, Modal, Select, Space, Tag, Typography } from 'antd'
 import { useState } from 'react'
 import { ConsoleShell } from '~/console/layout'
 import { moderationMenu } from '~/console/moderation_menu'
-import { reportReasons } from '~/storefront/report_action'
+import { projectReportReasons, reportReasons } from '~/storefront/report_action'
 
 const decisions = {
   dismiss: 'Відхилити скаргу',
   remove: 'Видалити',
   remove_block: 'Видалити й обмежити автора',
 }
+const reportKinds = { project: 'Проєкт', review: 'Відгук', message: 'Особисте повідомлення' }
+const reasonLabels = { ...reportReasons, ...projectReportReasons }
 const durations = { '1': '1 день', '7': '7 днів', '30': '30 днів', 'permanent': 'Безстроково' }
 type Decision = keyof typeof decisions
 type Duration = keyof typeof durations
 type Report = {
   id: number
-  kind: 'review' | 'message'
-  reason: keyof typeof reportReasons
+  kind: 'review' | 'message' | 'project'
+  reason: keyof typeof reportReasons | keyof typeof projectReportReasons
   snapshot: string
+  description: string | null
+  projectSlug: string | null
   author: string
   decision: Decision | null
   duration: Duration | null
@@ -59,16 +63,25 @@ export default function ModerationReports({
         {reports.map((report) => (
           <Card
             key={report.id}
-            title={`${report.kind === 'message' ? 'Особисте повідомлення' : 'Відгук'} · №${report.id}`}
-            extra={<Tag>{reportReasons[report.reason]}</Tag>}
+            title={`${reportKinds[report.kind]} · №${report.id}`}
+            extra={<Tag>{reasonLabels[report.reason]}</Tag>}
           >
             <p>Автор · {report.author}</p>
             <Typography.Paragraph className="dc-preserve-lines">
-              {report.snapshot}
+              {report.projectSlug ? (
+                <Link href={'/catalog/' + report.projectSlug}>{report.snapshot}</Link>
+              ) : (
+                report.snapshot
+              )}
             </Typography.Paragraph>
+            {report.description && (
+              <Typography.Paragraph className="dc-preserve-lines">
+                {report.description}
+              </Typography.Paragraph>
+            )}
             {report.decision ? (
               <Typography.Text strong>
-                {decisions[report.decision]}
+                {report.kind === 'project' ? 'Розгляд закрито' : decisions[report.decision]}
                 {report.duration && ` · ${durations[report.duration]}`}
               </Typography.Text>
             ) : report.canDecide ? (
@@ -121,7 +134,11 @@ export default function ModerationReports({
             <Select
               value={form.data.decision}
               onChange={(value) => form.setData('decision', value)}
-              options={Object.entries(decisions).map(([value, label]) => ({ value, label }))}
+              options={
+                active?.kind === 'project'
+                  ? [{ value: 'dismiss', label: 'Закрити розгляд скарги' }]
+                  : Object.entries(decisions).map(([value, label]) => ({ value, label }))
+              }
             />
           </Form.Item>
           {form.data.decision === 'remove_block' && (

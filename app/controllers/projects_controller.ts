@@ -11,6 +11,7 @@ import Project, {
   type ProjectSnapshot,
 } from '#models/project'
 import ProjectReview from '#models/project_review'
+import ProjectRelease from '#models/project_release'
 import UserReview from '#models/user_review'
 import { cleanupSupersededProjectMedia } from '#services/project_media'
 import {
@@ -90,7 +91,7 @@ function clearedPublishedColumns() {
 }
 
 export default class ProjectsController {
-  async console({ auth, inertia, params }: HttpContext) {
+  async console({ auth, inertia, params, request }: HttpContext) {
     const owner = auth.getUserOrFail()
     const projects = await Project.query().where('ownerId', owner.id).orderBy('updatedAt', 'desc')
     const project = params.id ? projects.find((item) => item.id === Number(params.id)) : undefined
@@ -103,6 +104,10 @@ export default class ProjectsController {
           .preload('author')
           .orderBy('createdAt', 'desc')
       : []
+    const releases =
+      project && request.url().replace(/\/$/, '').endsWith('/versions')
+        ? await ProjectRelease.query().where('projectId', project.id).orderBy('id', 'desc')
+        : []
     return inertia.render('developer_console', {
       projects: projects.map((item) => item.forDeveloper()),
       project: project?.forDeveloper() ?? null,
@@ -113,6 +118,7 @@ export default class ProjectsController {
       canRepublish: !!project && canRepublish(project, reviews),
       canModerate: owner.isModerator,
       userReviews: userReviews.map((r) => r.forStorefront()),
+      releases: releases.map((release) => release.forConsole()),
     })
   }
 

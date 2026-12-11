@@ -1,6 +1,7 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import Project from '#models/project'
 import UserReview from '#models/user_review'
+import ProjectRelease from '#models/project_release'
 
 export default class StorefrontController {
   async index({ auth, inertia, request, params }: HttpContext) {
@@ -10,6 +11,12 @@ export default class StorefrontController {
     const query = Project.query().whereNotNull('publishedAt')
     if (params.project) {
       const project = await query.where('publishedSlug', params.project).firstOrFail()
+      const selected = project.forStorefront()
+      const downloads = await ProjectRelease.query()
+        .where('projectId', project.id)
+        .where('status', 'active')
+        .whereIn('platform', selected.metadata.platforms)
+        .orderBy('id', 'desc')
       const reviews = await UserReview.query()
         .where('projectId', project.id)
         .where('status', 'approved')
@@ -33,7 +40,9 @@ export default class StorefrontController {
       const avgRating = totalReviews ? Math.round(Number(ratings.$extras.average) * 10) / 10 : null
       return inertia.render('home', {
         projects: [],
-        selected: project.forStorefront(),
+        selected,
+        downloads: downloads.map((release) => release.forStorefront()),
+        reportProjectId: auth.user?.id === project.ownerId ? null : project.id,
         search: '',
         page: 1,
         lastPage: 1,
@@ -59,6 +68,8 @@ export default class StorefrontController {
     return inertia.render('home', {
       projects: results.all().map((project) => project.forStorefront()),
       selected: null,
+      downloads: [],
+      reportProjectId: null,
       search,
       page: results.currentPage,
       lastPage: results.lastPage,
