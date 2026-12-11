@@ -1,7 +1,19 @@
 import { Link } from '@adonisjs/inertia/react'
 import { Head, useForm, usePage, usePoll } from '@inertiajs/react'
-import { BookOpen, MessageCircle, Plus, Settings, UserRound, Wallet, X } from 'lucide-react'
-import { useRef, useState } from 'react'
+import {
+  BookOpen,
+  CircleAlert,
+  CircleCheck,
+  KeyRound,
+  MessageCircle,
+  Plus,
+  Settings,
+  UserRound,
+  Wallet,
+  X,
+} from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import FlashToasts from '~/components/flash_toasts'
 import { graphiteColors, graphiteStyle } from '~/components/graphite_theme'
 import { hryvnia } from '~/console/model'
 import { Brand } from '~/storefront/ui'
@@ -72,6 +84,7 @@ function Avatar({ profile }: { profile: Profile }) {
 function BalanceView({ balanceUah, transactions }: Extract<Props, { view: 'balance' }>) {
   const dialog = useRef<HTMLDialogElement>(null)
   const form = useForm({ amountUah: '250' })
+  const parsedAmount = Math.max(0, Math.trunc(Number(form.data.amountUah) || 0))
 
   function openModal() {
     form.clearErrors()
@@ -79,7 +92,7 @@ function BalanceView({ balanceUah, transactions }: Extract<Props, { view: 'balan
   }
 
   function closeModal() {
-    dialog.current?.close()
+    if (!form.processing) dialog.current?.close()
   }
 
   return (
@@ -94,8 +107,8 @@ function BalanceView({ balanceUah, transactions }: Extract<Props, { view: 'balan
         </button>
       </section>
 
-      <dialog ref={dialog} className="sf-report-menu" aria-labelledby="balance-topup-title">
-        <div className="sf-report-title">
+      <dialog ref={dialog} className="sf-modal" aria-labelledby="balance-topup-title">
+        <div className="sf-modal-head">
           <h2 id="balance-topup-title">Поповнення балансу</h2>
           <button
             className="sf-report-trigger"
@@ -107,6 +120,7 @@ function BalanceView({ balanceUah, transactions }: Extract<Props, { view: 'balan
           </button>
         </div>
         <form
+          className="sf-modal-body"
           onSubmit={(event) => {
             event.preventDefault()
             form.transform((values) => ({ amountUah: Number(values.amountUah) }))
@@ -119,25 +133,27 @@ function BalanceView({ balanceUah, transactions }: Extract<Props, { view: 'balan
             })
           }}
         >
-          <p>
-            Демо-режим: реальна оплата не виконується — введена сума миттєво зараховується на баланс
-            акаунта.
+          <p className="sf-modal-note">
+            Демо-режим: реальне списання з картки не виконується — введена сума миттєво
+            зараховується на баланс акаунта.
           </p>
           <div className="sf-balance-presets">
             {topUpPresets.map((preset) => (
               <button
                 key={preset}
                 type="button"
-                className="dg-button"
+                className="dg-button sf-preset-btn"
+                data-active={form.data.amountUah === String(preset)}
                 onClick={() => form.setData('amountUah', String(preset))}
               >
                 +{preset} грн
               </button>
             ))}
           </div>
-          <label>
+          <label className="sf-field-label">
             Сума поповнення (грн)
             <input
+              className="sf-field-control"
               type="number"
               required
               min={1}
@@ -147,12 +163,40 @@ function BalanceView({ balanceUah, transactions }: Extract<Props, { view: 'balan
               onChange={(event) => form.setData('amountUah', event.target.value)}
             />
           </label>
-          {form.errors.amountUah && <p role="alert">{form.errors.amountUah}</p>}
-          <div className="sf-personal-tabs">
-            <button className="dg-button dg-primary" type="submit" disabled={form.processing}>
-              Оплатити та зарахувати
+          {parsedAmount > 0 && (
+            <dl className="sf-purchase-breakdown">
+              <div>
+                <dt>Поточний баланс</dt>
+                <dd>{hryvnia(balanceUah)}</dd>
+              </div>
+              <div className="sf-purchase-total">
+                <dt>Баланс після поповнення</dt>
+                <dd className="sf-text-positive">{hryvnia(balanceUah + parsedAmount)}</dd>
+              </div>
+            </dl>
+          )}
+          {form.errors.amountUah && (
+            <div className="sf-alert" data-kind="error" role="alert">
+              <CircleAlert size={16} aria-hidden />
+              <span>{form.errors.amountUah}</span>
+            </div>
+          )}
+          <div className="sf-modal-actions">
+            <button
+              className="dg-button dg-primary"
+              type="submit"
+              disabled={form.processing || parsedAmount < 1}
+            >
+              {form.processing
+                ? 'Зарахування…'
+                : `Оплатити ${parsedAmount > 0 ? hryvnia(parsedAmount) : ''}`}
             </button>
-            <button className="dg-button" type="button" onClick={closeModal}>
+            <button
+              className="dg-button sf-modal-cancel"
+              type="button"
+              disabled={form.processing}
+              onClick={closeModal}
+            >
               Скасувати
             </button>
           </div>
@@ -190,7 +234,7 @@ function BalanceView({ balanceUah, transactions }: Extract<Props, { view: 'balan
             ))}
           </ul>
         ) : (
-          <p>Операцій за балансом поки немає.</p>
+          <p className="sf-muted-note">Операцій за балансом поки немає.</p>
         )}
       </section>
     </>
@@ -299,13 +343,13 @@ function ProfileSettings({ profile, privacy, email }: Extract<Props, { view: 'se
             />{' '}
             Дозволити особисті повідомлення
           </label>
-          <p>
+          <p className="sf-muted-note">
             Ім’я видно поруч із відгуками. Електронна пошта доступна лише у ваших налаштуваннях та
             службових інтерфейсах із відповідними правами.
           </p>
         </fieldset>
         {Object.values(form.errors).map((error, index) => (
-          <p key={index} role="alert">
+          <p key={index} role="alert" className="sf-error-inline">
             {error}
           </p>
         ))}
@@ -337,106 +381,141 @@ function Library({ entries, own = false }: { entries: LibraryEntry[]; own?: bool
     suspended: 'Призупинена',
   }
   return (
-    <section className="sf-personal-panel">
-      <h2>Бібліотека</h2>
-      {own && <Link href="/license-revocations">Рішення щодо ліцензій та апеляції</Link>}
+    <>
       {own && (
-        <form
-          className="sf-personal-form"
-          onSubmit={(event) => {
-            event.preventDefault()
-            activation.post('/library/activate', {
-              preserveScroll: true,
-              onSuccess: (page) => {
-                if (page.flash.success) activation.reset()
-              },
-            })
-          }}
-        >
-          <label>
-            Ключ активації{' '}
+        <section className="sf-personal-panel">
+          <div className="sf-panel-head">
+            <h2>
+              <KeyRound size={18} aria-hidden /> Активація продукту за ключем
+            </h2>
+            <Link className="dg-button" href="/license-revocations">
+              Рішення щодо ліцензій та апеляції
+            </Link>
+          </div>
+          <form
+            className="sf-key-form"
+            onSubmit={(event) => {
+              event.preventDefault()
+              activation.post('/library/activate', {
+                preserveScroll: true,
+                onSuccess: (page) => {
+                  if (page.flash.success) activation.reset()
+                },
+              })
+            }}
+          >
             <input
               required
               autoComplete="off"
               maxLength={40}
+              aria-label="Ключ активації"
+              placeholder="DG-XXXXX-XXXXX-XXXXX-XXXXX"
               value={activation.data.key}
               onChange={(event) => activation.setData('key', event.target.value)}
             />
-          </label>
-          {activation.errors.key && <p role="alert">{activation.errors.key}</p>}
-          <button className="dg-button dg-primary" disabled={activation.processing}>
-            Активувати продукт
-          </button>
-        </form>
+            <button className="dg-button dg-primary" disabled={activation.processing}>
+              Активувати продукт
+            </button>
+          </form>
+          {activation.errors.key && (
+            <p role="alert" className="sf-error-inline">
+              {activation.errors.key}
+            </p>
+          )}
+        </section>
       )}
-      {own && (
-        <div className="sf-personal-form">
-          <label>
-            Пошук{' '}
-            <input
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-          </label>
-          <label>
-            Тип{' '}
-            <select value={kind} onChange={(event) => setKind(event.target.value)}>
-              <option value="">Усі продукти</option>
-              <option value="game">Ігри</option>
-              <option value="app">Застосунки</option>
-            </select>
-          </label>
-          <label>
-            Сортування{' '}
-            <select value={order} onChange={(event) => setOrder(event.target.value)}>
-              <option value="">Останні додані</option>
-              <option value="name">За назвою</option>
-            </select>
-          </label>
-          <label>
-            <span>
+
+      <section className="sf-personal-panel">
+        <div className="sf-panel-head">
+          <h2>{own ? `Мої продукти (${filtered.length})` : 'Бібліотека гравця'}</h2>
+          {own && (
+            <label className="sf-checkbox-chip">
               <input
                 type="checkbox"
                 checked={hidden}
                 onChange={(event) => setHidden(event.target.checked)}
-              />{' '}
+              />
               Приховані продукти
-            </span>
-          </label>
+            </label>
+          )}
         </div>
-      )}
-      {filtered.length ? (
-        <ul className="sf-library-list">
-          {filtered.map((entry) => (
-            <li key={entry.id}>
-              {entry.slug ? (
-                <Link href={'/catalog/' + entry.slug}>{entry.name}</Link>
-              ) : (
-                <span>{entry.name} · Недоступний у вітрині</span>
-              )}
-              {own && (
-                <div className="sf-message-meta">
-                  <small>Ліцензія · {statuses[entry.status]}</small>
-                  <Link
-                    className="dg-button"
-                    method="patch"
-                    as="button"
-                    href={`/library/${entry.id}`}
-                    data={{ hidden: !entry.hidden }}
-                    preserveScroll
-                  >
-                    {entry.hidden ? 'Відновити' : 'Приховати'}
-                  </Link>
+        {own && (
+          <div className="sf-library-filters">
+            <label>
+              Пошук
+              <input
+                type="search"
+                placeholder="Назва гри або застосунку…"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+            </label>
+            <label>
+              Тип
+              <select value={kind} onChange={(event) => setKind(event.target.value)}>
+                <option value="">Усі продукти</option>
+                <option value="game">Ігри</option>
+                <option value="app">Застосунки</option>
+              </select>
+            </label>
+            <label>
+              Сортування
+              <select value={order} onChange={(event) => setOrder(event.target.value)}>
+                <option value="">Останні додані</option>
+                <option value="name">За назвою</option>
+              </select>
+            </label>
+          </div>
+        )}
+        {filtered.length ? (
+          <ul className="sf-library-list">
+            {filtered.map((entry) => (
+              <li key={entry.id} className="sf-library-item">
+                <div className="sf-library-title">
+                  {entry.slug ? (
+                    <Link href={'/catalog/' + entry.slug}>
+                      <strong>{entry.name}</strong>
+                    </Link>
+                  ) : (
+                    <span>
+                      <strong>{entry.name}</strong> · Недоступний у вітрині
+                    </span>
+                  )}
+                  {own && (
+                    <span className="sf-status-pill" data-status={entry.status}>
+                      Ліцензія: {statuses[entry.status] ?? entry.status}
+                    </span>
+                  )}
                 </div>
-              )}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p>Придбаних проєктів поки немає.</p>
-      )}
-    </section>
+                {own && (
+                  <div className="sf-personal-tabs">
+                    {entry.slug && (
+                      <Link className="dg-button" href={'/catalog/' + entry.slug}>
+                        Відкрити
+                      </Link>
+                    )}
+                    <Link
+                      className="dg-button"
+                      method="patch"
+                      as="button"
+                      href={`/library/${entry.id}`}
+                      data={{ hidden: !entry.hidden }}
+                      preserveScroll
+                    >
+                      {entry.hidden ? 'Відновити' : 'Приховати'}
+                    </Link>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="sf-muted-note">
+            {hidden ? 'Прихованих продуктів немає.' : 'Придбаних проєктів поки немає.'}
+          </p>
+        )}
+      </section>
+    </>
   )
 }
 
@@ -464,7 +543,7 @@ function Messages({
             </Link>
           ))}
         </nav>
-        {!threads.length && <p>Діалогів поки немає.</p>}
+        {!threads.length && <p className="sf-muted-note">Діалогів поки немає.</p>}
       </aside>
       <section className="sf-personal-panel sf-personal-form">
         {peer ? (
@@ -490,7 +569,7 @@ function Messages({
                 </li>
               ))}
             </ol>
-            {!messages.length && <p>У цьому діалозі ще немає повідомлень.</p>}
+            {!messages.length && <p className="sf-muted-note">У цьому діалозі ще немає повідомлень.</p>}
             {canSend ? (
               <form
                 className="sf-personal-form"
@@ -523,14 +602,16 @@ function Messages({
                 </button>
               </form>
             ) : (
-              <p>
+              <p className="sf-muted-note">
                 Надсилання в цьому діалозі зараз недоступне.{' '}
                 <Link href="/profile">Налаштування повідомлень</Link>
               </p>
             )}
           </>
         ) : (
-          <p>Оберіть діалог або відкрийте публічний профіль гравця, щоб написати йому.</p>
+          <p className="sf-muted-note">
+            Оберіть діалог або відкрийте публічний профіль гравця, щоб написати йому.
+          </p>
         )}
       </section>
     </div>
@@ -542,6 +623,10 @@ export default function Account({ account: props }: { account: Props }) {
   const [dark] = useState(
     () => typeof window === 'undefined' || localStorage.getItem('digames-console-theme') !== 'light'
   )
+  useEffect(() => {
+    document.documentElement.lang = 'uk'
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+  }, [dark])
   const title =
     props.view === 'public'
       ? props.profile.name
@@ -554,15 +639,26 @@ export default function Account({ account: props }: { account: Props }) {
       lang="uk"
     >
       <Head title={title + ' · Дігеймс'} />
+      <FlashToasts />
       <header className="dg-header">
         <div className="dg-wrap sf-personal-header">
           <Brand />
-          <Link href="/catalog">До каталогу</Link>
+          <div className="sf-personal-tabs">
+            {shared.user && (
+              <Link className="sf-balance-chip" href="/balance">
+                <Wallet size={15} aria-hidden />
+                {hryvnia(Number(shared.user.balanceUah ?? 0))}
+              </Link>
+            )}
+            <Link className="dg-button" href="/catalog">
+              До каталогу
+            </Link>
+          </div>
         </div>
       </header>
       <main className="dg-wrap sf-personal-main">
         {shared.user && (
-          <nav className="sf-personal-tabs" aria-label="Особистий кабінет">
+          <nav className="sf-personal-nav" aria-label="Особистий кабінет">
             {tabs.map(({ view, href, label, Icon }) => (
               <Link key={view} href={href} aria-current={view === props.view ? 'page' : undefined}>
                 <Icon size={16} aria-hidden />
@@ -573,23 +669,27 @@ export default function Account({ account: props }: { account: Props }) {
         )}
         <h1>{title}</h1>
         {flash.error && (
-          <p className="sf-personal-panel" role="alert">
-            {flash.error}
-          </p>
+          <div className="sf-alert" data-kind="error" role="alert">
+            <CircleAlert size={18} aria-hidden />
+            <span>{flash.error}</span>
+          </div>
         )}
         {flash.success && (
-          <p className="sf-personal-panel" role="status">
-            {flash.success}
-          </p>
+          <div className="sf-alert" data-kind="success" role="status">
+            <CircleCheck size={18} aria-hidden />
+            <span>{flash.success}</span>
+          </div>
         )}
         {props.view === 'settings' && (
           <>
-            <Link className="dg-button" href={'/users/' + props.profile.id}>
-              Переглянути профіль
-            </Link>
-            <Link className="dg-button" href="/profile/connections">
-              Підключені застосунки DGames ID
-            </Link>
+            <div className="sf-personal-tabs">
+              <Link className="dg-button" href={'/users/' + props.profile.id}>
+                Переглянути публічний профіль
+              </Link>
+              <Link className="dg-button" href="/profile/connections">
+                Підключені застосунки DGames ID
+              </Link>
+            </div>
             <ProfileSettings {...props} />
           </>
         )}
@@ -600,18 +700,20 @@ export default function Account({ account: props }: { account: Props }) {
           <>
             <section className="sf-personal-panel sf-public-profile">
               <Avatar profile={props.profile} />
-              <div>
+              <div className="sf-personal-form">
                 {props.profile.bio && <p>{props.profile.bio}</p>}
-                {props.canMessage && (
-                  <Link className="dg-button dg-primary" href={'/messages/' + props.profile.id}>
-                    Написати
-                  </Link>
-                )}
-                {props.own && (
-                  <Link className="dg-button" href="/profile">
-                    Редагувати профіль
-                  </Link>
-                )}
+                <div className="sf-personal-tabs">
+                  {props.canMessage && (
+                    <Link className="dg-button dg-primary" href={'/messages/' + props.profile.id}>
+                      Написати
+                    </Link>
+                  )}
+                  {props.own && (
+                    <Link className="dg-button" href="/profile">
+                      Редагувати профіль
+                    </Link>
+                  )}
+                </div>
               </div>
             </section>
             {props.library && <Library entries={props.library} />}
