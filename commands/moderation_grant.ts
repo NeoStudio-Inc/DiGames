@@ -13,9 +13,7 @@ export default class ModerationGrant extends BaseCommand {
   declare revoke: boolean
 
   async run() {
-    const user = await User.query()
-      .whereRaw('lower(email) = ?', [this.email.trim().toLowerCase()])
-      .first()
+    const user = await User.findBy('email', this.email.trim())
     if (!user) {
       this.logger.error('No user found with this email')
       this.exitCode = 1
