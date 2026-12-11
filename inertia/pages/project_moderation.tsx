@@ -453,7 +453,7 @@ export default function ProjectModeration({
                       render: (_: unknown, r: ModerationUserReview) => (
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                           <Star size={13} fill="#f59e0b" color="#f59e0b" />
-                          {r.rating}/10
+                          {r.rating}/5
                         </span>
                       ),
                     },

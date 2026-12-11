@@ -9,8 +9,8 @@ import { Heading } from './ui'
 
 function Stars({ rating }: { rating: number }) {
   return (
-    <span style={{ display: 'inline-flex', gap: 1 }} aria-label={`${rating} з 10`}>
-      {Array.from({ length: 10 }, (_, i) => (
+    <span style={{ display: 'inline-flex', gap: 1 }} aria-label={`${rating} з 5`}>
+      {Array.from({ length: 5 }, (_, i) => (
         <Star
           key={i}
           size={13}
@@ -19,7 +19,7 @@ function Stars({ rating }: { rating: number }) {
           aria-hidden
         />
       ))}
-      <span style={{ marginLeft: 5, fontSize: 12 }}>{rating}/10</span>
+      <span style={{ marginLeft: 5, fontSize: 12 }}>{rating}/5</span>
     </span>
   )
 }
@@ -115,7 +115,7 @@ export function ProjectReviews({
     <>
       <Heading
         title="Відгуки"
-        subtitle={avg !== null ? `Середня оцінка: ${avg.toFixed(1)} / 10` : 'Відгуків ще немає'}
+        subtitle={avg !== null ? `Середня оцінка: ${avg.toFixed(1)} / 5` : 'Відгуків ще немає'}
       />
       {pendingCount > 0 && (
         <Alert

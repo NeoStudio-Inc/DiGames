@@ -10,12 +10,12 @@ export const reviewMessages = new SimpleMessagesProvider({
 })
 
 export const createReviewValidator = vine.create({
-  rating: vine.number().withoutDecimals().min(1).max(10),
+  rating: vine.number().withoutDecimals().min(1).max(5),
   body: vine.string().trim().minLength(1).maxLength(2000),
 })
 
 export const updateReviewValidator = vine.create({
-  rating: vine.number().withoutDecimals().min(1).max(10),
+  rating: vine.number().withoutDecimals().min(1).max(5),
   body: vine.string().trim().minLength(1).maxLength(2000),
 })
 

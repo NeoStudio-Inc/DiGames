@@ -3,7 +3,7 @@ import { Star } from 'lucide-react'
 import { useState } from 'react'
 import type { UserReview } from '~/console/project_types'
 
-function Stars({ rating, max = 10, size = 14 }: { rating: number; max?: number; size?: number }) {
+function Stars({ rating, max = 5, size = 14 }: { rating: number; max?: number; size?: number }) {
   return (
     <span className="sf-stars" aria-label={`${rating} з ${max}`}>
       {Array.from({ length: max }, (_, i) => (
@@ -28,8 +28,8 @@ function StarsInput({
 }) {
   const [hover, setHover] = useState(0)
   return (
-    <div className="sf-stars-input" role="group" aria-label="Оцінка від 1 до 10">
-      {Array.from({ length: 10 }, (_, i) => {
+    <div className="sf-stars-input" role="group" aria-label="Оцінка від 1 до 5">
+      {Array.from({ length: 5 }, (_, i) => {
         const v = i + 1
         const active = v <= (hover || value)
         return (
@@ -48,7 +48,7 @@ function StarsInput({
       })}
       {value > 0 && (
         <span style={{ fontSize: 13, marginLeft: 6, color: 'var(--dg-muted)' }}>
-          {value} / 10
+          {value} / 5
         </span>
       )}
     </div>
@@ -112,7 +112,7 @@ function ReviewForm({
   const [error, setError] = useState('')
 
   function submit() {
-    if (rating < 1) { setError('Оберіть оцінку від 1 до 10.'); return }
+    if (rating < 1) { setError('Оберіть оцінку від 1 до 5.'); return }
     if (!body.trim()) { setError('Напишіть текст відгуку.'); return }
     setError('')
     setBusy(true)
