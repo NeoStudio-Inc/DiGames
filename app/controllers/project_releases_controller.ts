@@ -4,6 +4,7 @@ import db from '@adonisjs/lucid/services/db'
 import vine from '@vinejs/vine'
 import { DateTime } from 'luxon'
 import Project from '#models/project'
+import ProductLicense from '#models/product_license'
 import ProjectRelease, { releaseChannels } from '#models/project_release'
 
 const text = (max: number) => vine.string().trim().minLength(1).maxLength(max)
@@ -177,12 +178,23 @@ export default class ProjectReleasesController {
     return response.redirect().toPath('/moderation/releases')
   }
 
-  async download({ params, response }: HttpContext) {
+  async download({ auth, params, response }: HttpContext) {
     const project = await Project.query()
       .where('publishedSlug', params.project)
       .whereNotNull('publishedAt')
       .firstOrFail()
     const platforms = project.forStorefront().metadata.platforms
+    if (project.distribution === 'paid') {
+      const license =
+        auth.user &&
+        (await ProductLicense.query()
+          .where('userId', auth.user.id)
+          .where('projectId', project.id)
+          .first())
+      if (!license || license.effectiveStatus !== 'active') {
+        throw new Exception('Для завантаження потрібна активна ліцензія.', { status: 403 })
+      }
+    }
     const release = await ProjectRelease.query()
       .where('projectId', project.id)
       .where('id', params.releaseId)

@@ -72,6 +72,9 @@ export default class Project extends BaseModel {
   @column()
   declare ownerId: number
 
+  @column()
+  declare distribution: 'free' | 'paid'
+
   @belongsTo(() => User, { foreignKey: 'ownerId' })
   declare owner: BelongsTo<typeof User>
 
@@ -157,6 +160,12 @@ export default class Project extends BaseModel {
       ...live.metadata,
     }
     delete metadata.supportEmail
-    return { name: live.name, slug: live.slug, kind: live.kind, metadata }
+    return {
+      name: live.name,
+      slug: live.slug,
+      kind: live.kind,
+      metadata,
+      distribution: this.distribution,
+    }
   }
 }

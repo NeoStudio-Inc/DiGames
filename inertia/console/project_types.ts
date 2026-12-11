@@ -17,6 +17,7 @@ export type ProjectMetadata = {
 }
 
 export type PublicProject = {
+  distribution?: 'free' | 'paid'
   name: string
   slug: string
   kind: 'game' | 'app'

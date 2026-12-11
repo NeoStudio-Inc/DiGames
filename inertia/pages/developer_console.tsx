@@ -39,6 +39,12 @@ import {
   type ProjectCatalogOptions,
 } from '~/console/project_ui'
 import { ProjectReviews } from '~/console/project_reviews'
+import {
+  LicenseKeys,
+  OAuthClients,
+  type LicenseKey,
+  type OAuthClient,
+} from '~/console/identity_tools'
 import { ProjectReleases } from '~/console/project_releases'
 import type { ConsoleRelease } from '~/console/release_types'
 import {
@@ -84,9 +90,21 @@ type Props = {
   canModerate: boolean
   userReviews: UserReviewForDeveloper[]
   releases: ConsoleRelease[]
+  oauthClients: OAuthClient[]
+  licenseKeys: LicenseKey[]
+  canGenerateKeys: boolean
 }
 const globalSections = ['', 'projects', 'docs']
-const projectSections = ['', 'store', 'media', 'publication', 'reviews', 'versions']
+const projectSections = [
+  '',
+  'store',
+  'media',
+  'publication',
+  'reviews',
+  'versions',
+  'dgames-id',
+  'license-keys',
+]
 
 export default function DeveloperConsole({
   projects,
@@ -97,6 +115,9 @@ export default function DeveloperConsole({
   canRepublish,
   userReviews,
   releases,
+  oauthClients,
+  licenseKeys,
+  canGenerateKeys,
 }: Props) {
   const { url } = usePage()
   const path = url.split('?')[0].replace(/\/$/, '')
@@ -158,6 +179,12 @@ export default function DeveloperConsole({
         )
       if (section === 'media') return <ProjectMedia project={project} />
       if (section === 'versions') return <ProjectReleases project={project} releases={releases} />
+      if (section === 'dgames-id')
+        return <OAuthClients projectId={project.id} clients={oauthClients} />
+      if (section === 'license-keys')
+        return (
+          <LicenseKeys projectId={project.id} keys={licenseKeys} canGenerate={canGenerateKeys} />
+        )
       if (section === 'reviews')
         return <ProjectReviews projectId={project.id} reviews={userReviews} />
       if (section === 'publication')

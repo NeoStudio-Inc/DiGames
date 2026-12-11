@@ -22,6 +22,7 @@ export default await Env.create(new URL('../', import.meta.url), {
   APP_KEY: Env.schema.secret(),
   APP_URL: Env.schema.string({ format: 'url', tld: false }),
   PROJECT_MEDIA_ROOT: Env.schema.string.optional(),
+  OAUTH_REFRESH_TTL_SECONDS: Env.schema.number.optional(),
 
   // Session
   SESSION_DRIVER: Env.schema.enum(['cookie', 'memory', 'database'] as const),

@@ -11,7 +11,14 @@ import '../css/account.css'
 
 type Profile = { id: number; name: string; bio: string; avatar: string | null }
 type Privacy = { publicProfile: boolean; publicLibrary: boolean; allowMessages: boolean }
-type LibraryEntry = { id: number; name: string; slug: string | null }
+type LibraryEntry = {
+  id: number
+  name: string
+  slug: string | null
+  kind: 'game' | 'app' | null
+  hidden: boolean
+  status: string
+}
 type Message = { id: number; own: boolean; body: string | null; createdAt: string }
 type Peer = { id: number; name: string }
 type Props =
@@ -168,18 +175,118 @@ function ProfileSettings({ profile, privacy, email }: Extract<Props, { view: 'se
   )
 }
 
-function Library({ entries }: { entries: LibraryEntry[] }) {
+function Library({ entries, own = false }: { entries: LibraryEntry[]; own?: boolean }) {
+  const activation = useForm({ key: '' })
+  const [search, setSearch] = useState('')
+  const [kind, setKind] = useState('')
+  const [order, setOrder] = useState('')
+  const [hidden, setHidden] = useState(false)
+  const filtered = entries.filter(
+    (entry) =>
+      entry.hidden === hidden &&
+      (!kind || kind === entry.kind) &&
+      entry.name.toLocaleLowerCase('uk').includes(search.trim().toLocaleLowerCase('uk'))
+  )
+  if (order === 'name') filtered.sort((left, right) => left.name.localeCompare(right.name, 'uk'))
+  const statuses: Record<string, string> = {
+    active: 'Активна',
+    expired: 'Прострочена',
+    revoked: 'Відкликана',
+    suspended: 'Призупинена',
+  }
   return (
     <section className="sf-personal-panel">
       <h2>Бібліотека</h2>
-      {entries.length ? (
+      {own && <Link href="/license-revocations">Рішення щодо ліцензій та апеляції</Link>}
+      {own && (
+        <form
+          className="sf-personal-form"
+          onSubmit={(event) => {
+            event.preventDefault()
+            activation.post('/library/activate', {
+              preserveScroll: true,
+              onSuccess: (page) => {
+                if (page.flash.success) activation.reset()
+              },
+            })
+          }}
+        >
+          <label>
+            Ключ активації{' '}
+            <input
+              required
+              autoComplete="off"
+              maxLength={40}
+              value={activation.data.key}
+              onChange={(event) => activation.setData('key', event.target.value)}
+            />
+          </label>
+          {activation.errors.key && <p role="alert">{activation.errors.key}</p>}
+          <button className="dg-button dg-primary" disabled={activation.processing}>
+            Активувати продукт
+          </button>
+        </form>
+      )}
+      {own && (
+        <div className="sf-personal-form">
+          <label>
+            Пошук{' '}
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          </label>
+          <label>
+            Тип{' '}
+            <select value={kind} onChange={(event) => setKind(event.target.value)}>
+              <option value="">Усі продукти</option>
+              <option value="game">Ігри</option>
+              <option value="app">Застосунки</option>
+            </select>
+          </label>
+          <label>
+            Сортування{' '}
+            <select value={order} onChange={(event) => setOrder(event.target.value)}>
+              <option value="">Останні додані</option>
+              <option value="name">За назвою</option>
+            </select>
+          </label>
+          <label>
+            <span>
+              <input
+                type="checkbox"
+                checked={hidden}
+                onChange={(event) => setHidden(event.target.checked)}
+              />{' '}
+              Приховані продукти
+            </span>
+          </label>
+        </div>
+      )}
+      {filtered.length ? (
         <ul className="sf-library-list">
-          {entries.map((entry) => (
+          {filtered.map((entry) => (
             <li key={entry.id}>
               {entry.slug ? (
                 <Link href={'/catalog/' + entry.slug}>{entry.name}</Link>
               ) : (
                 <span>{entry.name} · Недоступний у вітрині</span>
+              )}
+              {own && (
+                <div className="sf-message-meta">
+                  <small>Ліцензія · {statuses[entry.status]}</small>
+                  <Link
+                    className="dg-button"
+                    method="patch"
+                    as="button"
+                    href={`/library/${entry.id}`}
+                    data={{ hidden: !entry.hidden }}
+                    preserveScroll
+                  >
+                    {entry.hidden ? 'Відновити' : 'Приховати'}
+                  </Link>
+                </div>
               )}
             </li>
           ))}
@@ -338,10 +445,13 @@ export default function Account({ account: props }: { account: Props }) {
             <Link className="dg-button" href={'/users/' + props.profile.id}>
               Переглянути профіль
             </Link>
+            <Link className="dg-button" href="/profile/connections">
+              Підключені застосунки DGames ID
+            </Link>
             <ProfileSettings {...props} />
           </>
         )}
-        {props.view === 'library' && <Library entries={props.library} />}
+        {props.view === 'library' && <Library entries={props.library} own />}
         {props.view === 'messages' && <Messages key={props.peer?.id} {...props} />}
         {props.view === 'public' && (
           <>

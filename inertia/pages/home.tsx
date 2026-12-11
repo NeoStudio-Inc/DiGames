@@ -35,6 +35,7 @@ type Props = {
   totalReviews: number
   downloads: PublicRelease[]
   reportProjectId: number | null
+  hasLicense: boolean
 }
 const nav = [
   ['Головна', '/'],
@@ -186,6 +187,7 @@ export default function Home({
   totalReviews,
   downloads,
   reportProjectId,
+  hasLicense,
 }: Props) {
   const { url, props, flash } = usePage()
   const path = url.split('?')[0]
@@ -380,6 +382,7 @@ export default function Home({
               totalReviews={totalReviews}
               downloads={downloads}
               reportProjectId={reportProjectId}
+              hasLicense={hasLicense}
               loggedIn={!!user}
               onFavorite={() => setNotice(true)}
             />

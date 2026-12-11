@@ -58,6 +58,8 @@ export const projectNav = [
       ['reviews', 'Відгуки', 'reviews'],
       ['publication', 'Публікація', 'publish'],
       ['versions', 'Версії та оновлення', 'versions'],
+      ['dgames-id', 'DGames ID', 'shield'],
+      ['license-keys', 'Ліцензійні ключі', 'key'],
     ],
   ],
   [

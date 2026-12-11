@@ -2,6 +2,7 @@ import type { HttpContext } from '@adonisjs/core/http'
 import Project from '#models/project'
 import UserReview from '#models/user_review'
 import ProjectRelease from '#models/project_release'
+import ProductLicense from '#models/product_license'
 
 export default class StorefrontController {
   async index({ auth, inertia, request, params }: HttpContext) {
@@ -12,6 +13,12 @@ export default class StorefrontController {
     if (params.project) {
       const project = await query.where('publishedSlug', params.project).firstOrFail()
       const selected = project.forStorefront()
+      const license =
+        auth.user &&
+        (await ProductLicense.query()
+          .where('userId', auth.user.id)
+          .where('projectId', project.id)
+          .first())
       const downloads = await ProjectRelease.query()
         .where('projectId', project.id)
         .where('status', 'active')
@@ -41,6 +48,7 @@ export default class StorefrontController {
       return inertia.render('home', {
         projects: [],
         selected,
+        hasLicense: license?.effectiveStatus === 'active',
         downloads: downloads.map((release) => release.forStorefront()),
         reportProjectId: auth.user?.id === project.ownerId ? null : project.id,
         search: '',
@@ -68,6 +76,7 @@ export default class StorefrontController {
     return inertia.render('home', {
       projects: results.all().map((project) => project.forStorefront()),
       selected: null,
+      hasLicense: false,
       downloads: [],
       reportProjectId: null,
       search,

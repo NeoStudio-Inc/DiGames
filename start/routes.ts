@@ -20,6 +20,13 @@ const Profiles = () => import('#controllers/profiles_controller')
 const Messages = () => import('#controllers/messages_controller')
 const Reports = () => import('#controllers/content_reports_controller')
 const Releases = () => import('#controllers/project_releases_controller')
+const DgamesId = () => import('#controllers/dgames_id_controller')
+const LicenseKeys = () => import('#controllers/license_keys_controller')
+const LicenseRevocations = () => import('#controllers/license_revocations_controller')
+
+router.get('/oauth/interaction/:uid', [DgamesId, 'interaction'])
+router.get('/api/v1/licenses/me', [DgamesId, 'license'])
+router.on('/developers/docs/dgames-id').renderInertia('oidc_docs', {})
 
 router.get('/', [Storefront, 'index']).as('home')
 for (const section of [
@@ -61,11 +68,50 @@ router
 
 router
   .group(() => {
+    router.post('/oauth/interaction/:uid', [DgamesId, 'consent'])
+    router.get('/profile/connections', [DgamesId, 'connections'])
+    router.delete('/profile/connections/:grantId', [DgamesId, 'disconnect'])
+    router.post('/library/activate', [LicenseKeys, 'activate'])
+    router
+      .get('/moderation/license-revocations', [LicenseRevocations, 'index'])
+      .as('license_revocations.moderation')
+    router
+      .get('/license-revocations', [LicenseRevocations, 'index'])
+      .as('license_revocations.index')
+    router
+      .get('/license-revocations/:id', [LicenseRevocations, 'show'])
+      .where('id', router.matchers.number())
+    router
+      .patch('/license-revocations/:id', [LicenseRevocations, 'decide'])
+      .where('id', router.matchers.number())
+    router
+      .post('/license-revocations/:id/appeal', [LicenseRevocations, 'appeal'])
+      .where('id', router.matchers.number())
+    router
+      .post('/developers/console/projects/:id/license-keys/:keyId/revocation', [
+        LicenseRevocations,
+        'store',
+      ])
+      .where('id', router.matchers.number())
+      .where('keyId', router.matchers.number())
+    router
+      .post('/developers/console/projects/:id/license-keys', [LicenseKeys, 'generate'])
+      .where('id', router.matchers.number())
+    router
+      .post('/developers/console/projects/:id/dgames-id', [DgamesId, 'store'])
+      .where('id', router.matchers.number())
+    router
+      .patch('/developers/console/projects/:id/dgames-id/:clientId', [DgamesId, 'change'])
+      .where('id', router.matchers.number())
     router.get('/profile', [Profiles, 'settings'])
     router.patch('/profile', [Profiles, 'update'])
     router.post('/profile/avatar', [Profiles, 'uploadAvatar'])
     router.delete('/profile/avatar', [Profiles, 'removeAvatar'])
     router.get('/library', [Profiles, 'library'])
+    router
+      .patch('/library/:id', [Profiles, 'libraryVisibility'])
+      .where('id', router.matchers.number())
+    router.post('/catalog/:project/claim', [Profiles, 'claim'])
     router.get('/messages', [Messages, 'index']).as('messages.index')
     router
       .get('/messages/:id', [Messages, 'index'])

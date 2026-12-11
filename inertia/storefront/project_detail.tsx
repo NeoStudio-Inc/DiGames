@@ -12,6 +12,7 @@ import {
   Star,
 } from 'lucide-react'
 import { useState } from 'react'
+import { Link } from '@adonisjs/inertia/react'
 import {
   inProgress,
   kindLabels,
@@ -39,6 +40,7 @@ export function ProjectDetail({
   totalReviews,
   downloads,
   reportProjectId,
+  hasLicense,
   loggedIn,
   onFavorite,
 }: {
@@ -49,6 +51,7 @@ export function ProjectDetail({
   totalReviews: number
   downloads: PublicRelease[]
   reportProjectId: number | null
+  hasLicense: boolean
   loggedIn: boolean
   onFavorite: () => void
 }) {
@@ -116,6 +119,28 @@ export function ProjectDetail({
           </div>
           {metadata.summary && <p className="sf-project-summary">{metadata.summary}</p>}
           <div className="sf-project-actions">
+            {hasLicense && (
+              <Link className="dg-button sf-project-favorite" href="/library">
+                У бібліотеці
+              </Link>
+            )}
+            {!hasLicense &&
+              project.distribution === 'free' &&
+              (loggedIn ? (
+                <Link
+                  className="dg-button sf-project-favorite"
+                  href={`/catalog/${project.slug}/claim`}
+                  method="post"
+                  as="button"
+                  preserveScroll
+                >
+                  Отримати
+                </Link>
+              ) : (
+                <Link className="dg-button sf-project-website" href="/login">
+                  Увійти, щоб отримати
+                </Link>
+              ))}
             {metadata.website && (
               <a
                 className="dg-button sf-project-website"
@@ -254,7 +279,13 @@ export function ProjectDetail({
                 loggedIn={loggedIn}
               />
             ) : id === 'downloads' ? (
-              <Downloads slug={project.slug} releases={downloads} />
+              <Downloads
+                slug={project.slug}
+                releases={downloads}
+                hasLicense={hasLicense}
+                paid={project.distribution === 'paid'}
+                loggedIn={loggedIn}
+              />
             ) : (
               <div className="sf-project-placeholder">
                 <LockKeyhole size={20} aria-hidden />
@@ -270,7 +301,19 @@ export function ProjectDetail({
   )
 }
 
-function Downloads({ slug, releases }: { slug: string; releases: PublicRelease[] }) {
+function Downloads({
+  slug,
+  releases,
+  hasLicense,
+  paid,
+  loggedIn,
+}: {
+  slug: string
+  releases: PublicRelease[]
+  hasLicense: boolean
+  paid: boolean
+  loggedIn: boolean
+}) {
   const platforms = [...new Set(releases.map(({ platform }) => platform))]
   const priority = Object.keys(channels)
   return (
@@ -291,22 +334,42 @@ function Downloads({ slug, releases }: { slug: string; releases: PublicRelease[]
                   <h4>{release.title}</h4>
                   <p className="sf-real-description">{release.notes}</p>
                 </div>
-                <a
-                  className="dg-button dg-primary"
-                  href={`/catalog/${slug}/downloads/${release.id}`}
-                  target={platform === 'Web' ? '_blank' : undefined}
-                  rel="noreferrer"
-                >
-                  {platform === 'Web' ? (
-                    <>
-                      <ExternalLink size={16} aria-hidden /> Відкрити вебверсію
-                    </>
-                  ) : (
-                    <>
-                      <Download size={16} aria-hidden /> Завантажити
-                    </>
-                  )}
-                </a>
+                {!hasLicense && !loggedIn ? (
+                  <Link className="dg-button dg-primary" href="/login">
+                    Увійти для завантаження
+                  </Link>
+                ) : !hasLicense && paid ? (
+                  <Link className="dg-button" href="/library">
+                    Активувати ліцензію
+                  </Link>
+                ) : !hasLicense ? (
+                  <Link
+                    className="dg-button dg-primary"
+                    method="post"
+                    as="button"
+                    href={`/catalog/${slug}/claim`}
+                    data={{ releaseId: release.id }}
+                  >
+                    {platform === 'Web' ? 'Отримати й відкрити' : 'Отримати й завантажити'}
+                  </Link>
+                ) : (
+                  <a
+                    className="dg-button dg-primary"
+                    href={`/catalog/${slug}/downloads/${release.id}`}
+                    target={platform === 'Web' ? '_blank' : undefined}
+                    rel="noreferrer"
+                  >
+                    {platform === 'Web' ? (
+                      <>
+                        <ExternalLink size={16} aria-hidden /> Відкрити вебверсію
+                      </>
+                    ) : (
+                      <>
+                        <Download size={16} aria-hidden /> Завантажити
+                      </>
+                    )}
+                  </a>
+                )}
               </article>
             ))}
         </section>

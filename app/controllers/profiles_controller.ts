@@ -6,6 +6,7 @@ import vine from '@vinejs/vine'
 import { fileTypeFromBuffer } from 'file-type'
 import Project from '#models/project'
 import User from '#models/user'
+import { grantLibraryLicense, libraryEntries } from '#services/product_library'
 
 const settings = vine.create({
   fullName: vine.string().trim().minLength(1).maxLength(80),
@@ -26,19 +27,6 @@ function profile(user: User) {
   }
 }
 
-async function library(userId: number) {
-  const rows = await Project.query()
-    .join('library_entries', 'library_entries.project_id', 'projects.id')
-    .where('library_entries.user_id', userId)
-    .select('projects.*', 'library_entries.purchased_title')
-    .orderBy('library_entries.created_at', 'desc')
-  return rows.map((project) => ({
-    id: project.id,
-    name: project.publishedName ?? String(project.$extras.purchased_title),
-    slug: project.publishedAt ? project.publishedSlug : null,
-  }))
-}
-
 export default class ProfilesController {
   async show({ auth, inertia, params }: HttpContext) {
     const user = await User.findOrFail(params.id)
@@ -48,7 +36,7 @@ export default class ProfilesController {
       account: {
         view: 'public',
         profile: profile(user),
-        library: user.publicLibrary ? await library(user.id) : null,
+        library: user.publicLibrary ? await libraryEntries(user.id, true) : null,
         canMessage: !own && user.allowMessages && !!auth.user,
         own,
       },
@@ -83,9 +71,47 @@ export default class ProfilesController {
     return inertia.render('account', {
       account: {
         view: 'library',
-        library: await library(auth.getUserOrFail().id),
+        library: await libraryEntries(auth.getUserOrFail().id),
       },
     })
+  }
+
+  async claim({ auth, params, request, response, session, inertia }: HttpContext) {
+    const user = auth.getUserOrFail()
+    const releaseId = Number(request.input('releaseId'))
+    const granted = await db.transaction(async (trx) => {
+      const project = await Project.query({ client: trx })
+        .whereNotNull('publishedAt')
+        .where('publishedSlug', params.project)
+        .forUpdate()
+        .firstOrFail()
+      return (
+        project.distribution === 'free' &&
+        (await grantLibraryLicense(trx, project, user.id, 'free_claim', 'free_claim'))
+      )
+    })
+    if (granted && Number.isSafeInteger(releaseId) && releaseId > 0) {
+      const path = `/catalog/${params.project}/downloads/${releaseId}`
+      if (request.header('x-inertia')) return inertia.location(path)
+      return response.redirect().toPath(path)
+    }
+    session.flash(
+      granted ? 'success' : 'error',
+      granted
+        ? 'Продукт є у вашій бібліотеці.'
+        : 'Для цього продукту безкоштовне отримання недоступне.'
+    )
+    return response.redirect().back('/library')
+  }
+
+  async libraryVisibility({ auth, params, request, response }: HttpContext) {
+    const user = auth.getUserOrFail()
+    const { hidden } = await request.validateUsing(vine.create({ hidden: vine.boolean() }))
+    await db
+      .from('library_entries')
+      .where({ user_id: user.id, project_id: Number(params.id) })
+      .update({ hidden_at: hidden ? new Date() : null })
+    return response.redirect().toPath('/library')
   }
 
   async avatar({ auth, params, response }: HttpContext) {

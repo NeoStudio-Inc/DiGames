@@ -5,6 +5,9 @@
 
 export const controllers = {
   ContentReports: () => import('#controllers/content_reports_controller'),
+  DgamesId: () => import('#controllers/dgames_id_controller'),
+  LicenseKeys: () => import('#controllers/license_keys_controller'),
+  LicenseRevocations: () => import('#controllers/license_revocations_controller'),
   Messages: () => import('#controllers/messages_controller'),
   NewAccount: () => import('#controllers/new_account_controller'),
   Profiles: () => import('#controllers/profiles_controller'),

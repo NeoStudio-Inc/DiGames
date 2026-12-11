@@ -12,6 +12,8 @@ import Project, {
 } from '#models/project'
 import ProjectReview from '#models/project_review'
 import ProjectRelease from '#models/project_release'
+import { listOAuthClients } from '#controllers/dgames_id_controller'
+import { listKeys } from '#controllers/license_keys_controller'
 import UserReview from '#models/user_review'
 import { cleanupSupersededProjectMedia } from '#services/project_media'
 import {
@@ -93,6 +95,7 @@ function clearedPublishedColumns() {
 export default class ProjectsController {
   async console({ auth, inertia, params, request }: HttpContext) {
     const owner = auth.getUserOrFail()
+    const route = request.url().replace(/\/$/, '')
     const projects = await Project.query().where('ownerId', owner.id).orderBy('updatedAt', 'desc')
     const project = params.id ? projects.find((item) => item.id === Number(params.id)) : undefined
     const reviews = project
@@ -119,6 +122,13 @@ export default class ProjectsController {
       canModerate: owner.isModerator,
       userReviews: userReviews.map((r) => r.forStorefront()),
       releases: releases.map((release) => release.forConsole()),
+      oauthClients:
+        project && route.endsWith('/dgames-id') ? await listOAuthClients(project.id) : [],
+      licenseKeys: project && route.endsWith('/license-keys') ? await listKeys(project.id) : [],
+      canGenerateKeys: !!(
+        project?.distribution === 'paid' &&
+        (await db.from('users').where('id', owner.id).where('commercial_verified', true).first())
+      ),
     })
   }
 

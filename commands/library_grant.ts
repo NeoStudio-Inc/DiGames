@@ -1,6 +1,6 @@
 import { args, BaseCommand } from '@adonisjs/core/ace'
 import db from '@adonisjs/lucid/services/db'
-import { DateTime } from 'luxon'
+import { grantLibraryLicense } from '#services/product_library'
 import User from '#models/user'
 import Project from '#models/project'
 
@@ -32,17 +32,18 @@ export default class LibraryGrant extends BaseCommand {
       this.exitCode = 1
       return
     }
-    await db
-      .table('library_entries')
-      .insert({
-        user_id: user.id,
-        project_id: project.id,
-        purchase_reference: reference,
-        purchased_title: project.publishedName,
-        created_at: DateTime.utc().toSQL({ includeOffset: false }),
-      })
-      .onConflict(['user_id', 'project_id'])
-      .ignore()
+    const granted = await db.transaction(async (trx) => {
+      const locked = await Project.query({ client: trx })
+        .where('id', project.id)
+        .forUpdate()
+        .firstOrFail()
+      return grantLibraryLicense(trx, locked, user.id, 'purchase', reference)
+    })
+    if (!granted) {
+      this.logger.error('The existing license is not active')
+      this.exitCode = 1
+      return
+    }
     this.logger.success('Purchase recorded in the buyer library')
   }
 }

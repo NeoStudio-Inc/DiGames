@@ -3,10 +3,12 @@ import app from '@adonisjs/core/services/app'
 import db from '@adonisjs/lucid/services/db'
 import { test } from '@japa/runner'
 import { DateTime } from 'luxon'
+import { createHash, randomBytes } from 'node:crypto'
 import Project from '#models/project'
 import ProjectReview from '#models/project_review'
 import User from '#models/user'
 import { mediaRoot } from '#services/project_media'
+import { grantLibraryLicense } from '#services/product_library'
 
 // Minimal valid 1x1 PNG bytes
 const pngBytes = Buffer.from(
@@ -38,7 +40,7 @@ class TestSession {
     return token ? decodeURIComponent(token) : ''
   }
 
-  async request(path: string, init: RequestInit = {}): Promise<Response> {
+  async request(path: string, init: RequestInit = {}, follow = true): Promise<Response> {
     const headers = new Headers(init.headers)
     const cookie = this.cookieHeader()
     if (cookie) headers.set('cookie', cookie)
@@ -56,7 +58,7 @@ class TestSession {
       redirect: 'manual',
     })
     this.storeCookies(response)
-    if (response.status >= 300 && response.status < 400) {
+    if (follow && response.status >= 300 && response.status < 400) {
       const location = response.headers.get('location')
       if (location) {
         const nextPath = location.startsWith('http')
@@ -161,10 +163,19 @@ test.group('Project snapshots', (group) => {
   })
 
   group.each.setup(async () => {
+    await db.from('identity_audit_events').delete()
+    await db.from('oauth_artifacts').delete()
+    await db.from('oauth_clients').delete()
+    await db.from('license_revocation_events').delete()
+    await db.from('license_appeals').delete()
+    await db.from('license_revocation_requests').delete()
+    await db.from('license_keys').delete()
+    await db.from('license_key_batches').delete()
     await db.from('content_reports').delete()
     await db.from('project_releases').delete()
     await db.from('direct_messages').delete()
     await db.from('library_entries').delete()
+    await db.from('product_licenses').delete()
     await db.from('user_reviews').delete()
     await db.from('project_reviews').delete()
     await db.from('projects').delete()
@@ -486,13 +497,18 @@ test.group('Project snapshots', (group) => {
       publishedKind: 'game',
       publishedSnapshot: snapshot,
     })
-    await db.table('library_entries').insert({
-      user_id: writer.id,
-      project_id: project.id,
-      purchase_reference: 'test-order',
-      purchased_title: snapshot.name,
-      created_at: DateTime.utc().toSQL({ includeOffset: false }),
-    })
+    await db.transaction((trx) =>
+      grantLibraryLicense(trx, project, writer.id, 'purchase', 'test-order')
+    )
+    await readerSession.postJson(`/catalog/${project.slug}/claim`, {})
+    await readerSession.postJson(`/catalog/${project.slug}/claim`, {})
+    assert.lengthOf(await db.from('product_licenses').where('user_id', reader.id), 1)
+    await readerSession.postJson(`/library/${project.id}`, { hidden: true }, 'PATCH')
+    assert.isTrue((await readerSession.getPage('/library')).page?.props.account.library[0].hidden)
+    assert.equal(
+      (await db.from('product_licenses').where('user_id', reader.id).firstOrFail()).status,
+      'active'
+    )
     assert.equal(
       (await writerSession.getPage('/library')).page?.props.account.library[0].id,
       project.id
@@ -634,5 +650,180 @@ test.group('Project snapshots', (group) => {
     const report = await db.from('content_reports').where('kind', 'project').firstOrFail()
     assert.equal(report.description, 'Інсталятор не запускається.')
     assert.equal(await guest.getStatus(publicPath), 200)
+  })
+
+  test('authorizes an OIDC client and protects licensed product access', async ({ assert }) => {
+    const password = 'Identity-fixture-password'
+    const developer = await User.create({ email: 'identity-dev@example.test', password })
+    const player = await User.create({ email: 'identity-player@example.test', password })
+    const moderator = await User.create({
+      email: 'identity-mod@example.test',
+      password,
+      isModerator: true,
+    })
+    await db.from('users').where('id', developer.id).update({ commercial_verified: true })
+    const dev = new TestSession(baseUrl)
+    const browser = new TestSession(baseUrl)
+    const admin = new TestSession(baseUrl)
+    await dev.login(developer.email, password)
+    await browser.login(player.email, password)
+    await admin.login(moderator.email, password)
+    const snapshot = {
+      name: 'Identity Game',
+      slug: 'identity-game',
+      kind: 'game' as const,
+      metadata: {
+        ...validMetadataPayload(1),
+        iconUrl: null,
+        coverUrl: null,
+        bannerUrl: null,
+        screenshotUrls: [],
+        trailerUrl: null,
+      },
+    }
+    const project = await Project.create({
+      ...snapshot,
+      ownerId: developer.id,
+      distribution: 'paid',
+      status: 'published',
+      version: 1,
+      publishedAt: DateTime.utc(),
+      publishedName: snapshot.name,
+      publishedSlug: snapshot.slug,
+      publishedKind: 'game',
+      publishedSnapshot: snapshot,
+    })
+    const consolePath = '/developers/console/projects/' + project.id
+    const redirect = 'http://127.0.0.1:43891/callback'
+    const registration = await dev.postJson(consolePath + '/dgames-id', {
+      name: 'Identity Desktop',
+      type: 'desktop',
+      redirectUris: [redirect],
+      scopes: ['openid', 'license.read', 'offline_access'],
+    })
+    assert.equal(registration.status, 200)
+    const { id: client } = (await registration.json()) as { id: string }
+    assert.isString(client)
+    const discovery = await fetch(baseUrl + '/.well-known/openid-configuration')
+    assert.equal(discovery.status, 200)
+    const configuration = (await discovery.json()) as { code_challenge_methods_supported: string[] }
+    assert.include(configuration.code_challenge_methods_supported, 'S256')
+    const verifier = randomBytes(32).toString('base64url')
+    const challenge = createHash('sha256').update(verifier).digest('base64url')
+    const authorization =
+      '/oauth/authorize?' +
+      new URLSearchParams({
+        response_type: 'code',
+        client_id: client,
+        redirect_uri: redirect,
+        scope: 'openid license.read offline_access',
+        prompt: 'consent',
+        state: 'test-state',
+        nonce: 'test-nonce',
+        code_challenge: challenge,
+        code_challenge_method: 'S256',
+      })
+    async function complete(approve: boolean) {
+      const view = await browser.getPage(authorization)
+      assert.equal(view.page?.component, 'oidc_consent')
+      const agreed = await browser.request(
+        '/oauth/interaction/' + view.page?.props.uid,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ approve }),
+        },
+        false
+      )
+      assert.equal(agreed.status, 409)
+      const resumeUrl = new URL(agreed.headers.get('x-inertia-location')!)
+      const resumed = await browser.request(resumeUrl.pathname + resumeUrl.search, {}, false)
+      assert.equal(resumed.status, 303)
+      return new URL(resumed.headers.get('location')!).searchParams
+    }
+    const declined = await complete(false)
+    assert.equal(declined.get('error'), 'access_denied')
+    assert.equal(declined.get('state'), 'test-state')
+    const authorized = await complete(true)
+    assert.equal(authorized.get('state'), 'test-state')
+    const code = authorized.get('code')!
+    assert.isString(code)
+    const token = (form: Record<string, string>) =>
+      fetch(baseUrl + '/oauth/token', {
+        method: 'POST',
+        body: new URLSearchParams({ client_id: client, ...form }),
+      })
+    const exchange = {
+      grant_type: 'authorization_code',
+      code,
+      redirect_uri: redirect,
+      code_verifier: verifier,
+    }
+    const tokensResponse = await token(exchange)
+    assert.equal(tokensResponse.status, 200)
+    const tokens = (await tokensResponse.json()) as {
+      id_token: string
+      access_token: string
+      refresh_token: string
+    }
+    assert.isString(tokens.id_token)
+    assert.isString(tokens.refresh_token)
+    const claims = JSON.parse(Buffer.from(tokens.id_token.split('.')[1], 'base64url').toString())
+    assert.equal(claims.aud, client)
+    assert.equal(claims.nonce, 'test-nonce')
+    const check = (access: string) =>
+      fetch(baseUrl + '/api/v1/licenses/me?product_id=999', {
+        headers: { Authorization: 'Bearer ' + access },
+      })
+    assert.equal(
+      ((await (await check(tokens.access_token)).json()) as { reason: string }).reason,
+      'LICENSE_NOT_FOUND'
+    )
+    const keyBatch = await dev.postJson(consolePath + '/license-keys', {
+      name: 'Партія',
+      purpose: 'Тест',
+      quantity: 1,
+    })
+    assert.equal(keyBatch.status, 200)
+    const { keys } = (await keyBatch.json()) as { keys: string[] }
+    await browser.postJson('/library/activate', { key: keys[0] })
+    await browser.postJson('/library/activate', { key: keys[0] })
+    assert.lengthOf(await db.from('product_licenses'), 1)
+    assert.isTrue(
+      ((await (await check(tokens.access_token)).json()) as { licensed: boolean }).licensed
+    )
+    const key = await db.from('license_keys').firstOrFail()
+    await dev.postJson(consolePath + '/license-keys/' + key.id + '/revocation', {
+      reason: 'fraud',
+      description: 'Підтверджені обставини для перевірки модератором.',
+      confirmed: true,
+    })
+    assert.isTrue(
+      ((await (await check(tokens.access_token)).json()) as { licensed: boolean }).licensed
+    )
+    const revocation = await db.from('license_revocation_requests').firstOrFail()
+    await admin.postJson(
+      '/license-revocations/' + revocation.id,
+      { action: 'approved', note: 'Перевірено' },
+      'PATCH'
+    )
+    assert.equal(
+      ((await (await check(tokens.access_token)).json()) as { reason: string }).reason,
+      'LICENSE_REVOKED'
+    )
+    const refreshed = await token({
+      grant_type: 'refresh_token',
+      refresh_token: tokens.refresh_token,
+    })
+    assert.equal(refreshed.status, 200)
+    const renewed = (await refreshed.json()) as { access_token: string; refresh_token: string }
+    assert.notEqual(renewed.refresh_token, tokens.refresh_token)
+    const connections = await browser.getPage('/profile/connections')
+    assert.lengthOf(connections.page?.props.connections, 1)
+    await browser.request('/profile/connections/' + connections.page?.props.connections[0].id, {
+      method: 'DELETE',
+    })
+    assert.equal((await check(renewed.access_token)).status, 401)
+    assert.equal((await token(exchange)).status, 400)
   })
 })
