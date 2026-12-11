@@ -8,7 +8,6 @@ import {
   Gamepad2,
   Grid2X2,
   Heart,
-  Layers3,
   LogOut,
   Monitor,
   Search,
@@ -442,17 +441,16 @@ export default function Home({ projects, selected, search, page, lastPage }: Pro
           </div>
         )}
       </main>
-      <footer className="dg-footer sf-footer">
-        <div className="dg-wrap dg-footer-bottom">
+      <footer className="sf-footer">
+        <div className="dg-wrap sf-footer-inner">
           <Brand />
-          <nav className="sf-quick" aria-label="Розробникам">
+          <nav className="sf-footer-links" aria-label="Розробникам">
             {links.map(([label, target]) => (
               <Link key={target} href={target}>
                 {label}
               </Link>
             ))}
           </nav>
-          <Layers3 size={20} aria-hidden />
         </div>
       </footer>
       <nav className="dg-bottom-nav sf-bottom" aria-label="Мобільна навігація">
