@@ -1,6 +1,7 @@
 import { Link } from '@adonisjs/inertia/react'
-import { useForm, usePage } from '@inertiajs/react'
-import { CircleAlert, CircleCheck } from 'lucide-react'
+import { router, useForm, usePage } from '@inertiajs/react'
+import { Check, CircleAlert, CircleCheck, X } from 'lucide-react'
+import { useState } from 'react'
 import FlashToasts from '~/components/flash_toasts'
 import { revocationReasons } from '~/console/identity_tools'
 import { timestamp } from '~/console/model'
@@ -33,23 +34,56 @@ export default function RevocationDetail(data: {
   owner: boolean
   buyer: boolean
   moderator: boolean
-  isOwnModerationConflict?: boolean
   events: { id: number; action: string; note: string | null; at: string; actor: number | null }[]
 }) {
   const path = '/license-revocations/' + data.id
   const { flash } = usePage()
-  const form = useForm({ action: '', note: '' })
+  const [modNote, setModNote] = useState('')
+  const [modError, setModError] = useState('')
+  const [modBusy, setModBusy] = useState(false)
+  const [ownerNote, setOwnerNote] = useState('')
+  const [ownerBusy, setOwnerBusy] = useState(false)
   const appeal = useForm({ description: '' })
+
   const pending = ['pending_review', 'under_review', 'requires_information'].includes(data.status)
-  const actions = data.moderator
-    ? data.appealStatus === 'pending'
-      ? ['appeal_approved', 'appeal_rejected']
-      : pending
-        ? ['under_review', 'requires_information', 'approved', 'rejected', 'comment']
-        : []
-    : data.owner && pending
-      ? ['cancelled', ...(data.status === 'requires_information' ? ['provide_information'] : [])]
-      : []
+  const canModerateDecision = data.moderator && pending
+  const canModerateAppeal = data.moderator && data.appealStatus === 'pending'
+
+  function submitModeration(action: string, defaultNote?: string) {
+    const note = modNote.trim() || defaultNote || ''
+    if (!note) {
+      setModError('Вкажіть коментар або обґрунтування рішення.')
+      return
+    }
+    setModError('')
+    setModBusy(true)
+    router.patch(
+      path,
+      { action, note },
+      {
+        preserveScroll: true,
+        onSuccess: () => setModNote(''),
+        onFinish: () => setModBusy(false),
+      }
+    )
+  }
+
+  function submitOwnerAction(action: 'cancelled' | 'provide_information') {
+    const note =
+      ownerNote.trim() ||
+      (action === 'cancelled' ? 'Заявку скасовано розробником.' : '')
+    if (!note) return
+    setOwnerBusy(true)
+    router.patch(
+      path,
+      { action, note },
+      {
+        preserveScroll: true,
+        onSuccess: () => setOwnerNote(''),
+        onFinish: () => setOwnerBusy(false),
+      }
+    )
+  }
 
   return (
     <IdentityShell title={`Заявка №${data.id} · ${data.title}`}>
@@ -81,16 +115,6 @@ export default function RevocationDetail(data: {
         <div className="sf-alert" data-kind="success" role="status">
           <CircleCheck size={18} aria-hidden />
           <span>{flash.success}</span>
-        </div>
-      )}
-
-      {data.isOwnModerationConflict && pending && (
-        <div className="sf-alert" role="status">
-          <CircleAlert size={18} aria-hidden />
-          <span>
-            Ви пов’язані з цією ліцензією як розробник або власник — з міркувань неупередженості
-            модераторське рішення ухвалює інший модератор платформи.
-          </span>
         </div>
       )}
 
@@ -152,12 +176,7 @@ export default function RevocationDetail(data: {
 
         {data.evidence && (
           <div>
-            <a
-              className="dg-button"
-              href={data.evidence}
-              target="_blank"
-              rel="noreferrer"
-            >
+            <a className="dg-button" href={data.evidence} target="_blank" rel="noreferrer">
               Відкрити підтверджувальний матеріал
             </a>
           </div>
@@ -169,12 +188,155 @@ export default function RevocationDetail(data: {
               Апеляція покупця ·{' '}
               {data.appealStatus === 'pending'
                 ? 'Очікує розгляду модератором'
-                : revocationStatuses['appeal_' + data.appealStatus] ?? data.appealStatus}
+                : (revocationStatuses['appeal_' + data.appealStatus] ?? data.appealStatus)}
             </strong>
             <p className="sf-real-description">{data.appealDescription}</p>
           </div>
         )}
       </section>
+
+      {/* Панель рішень модератора */}
+      {(canModerateDecision || canModerateAppeal) && (
+        <section className="sf-personal-panel sf-personal-form">
+          <h2>{canModerateAppeal ? 'Розгляд апеляції модератором' : 'Рішення модератора'}</h2>
+          <p className="sf-muted-note">
+            {canModerateAppeal
+              ? 'Схвалення апеляції поверне ліцензію гравцю; відхилення залишить відкликання в силі.'
+              : 'Схвалення заявки негайно відкликає ліцензію (та ключ) у гравця. Відхилення залишає ліцензію активною.'}
+          </p>
+          <label>
+            Коментар / обґрунтування рішення
+            <textarea
+              rows={3}
+              maxLength={3000}
+              placeholder="Вкажіть причину схвалення, відхилення або запит на уточнення…"
+              value={modNote}
+              onChange={(event) => {
+                setModNote(event.target.value)
+                if (modError) setModError('')
+              }}
+            />
+          </label>
+          {modError && (
+            <p role="alert" className="sf-error-inline">
+              {modError}
+            </p>
+          )}
+          <div className="sf-personal-tabs">
+            {canModerateAppeal ? (
+              <>
+                <button
+                  type="button"
+                  className="dg-button dg-primary"
+                  disabled={modBusy}
+                  onClick={() =>
+                    submitModeration('appeal_approved', 'Апеляцію схвалено, ліцензію відновлено.')
+                  }
+                >
+                  <Check size={16} aria-hidden /> Схвалити апеляцію (відновити ліцензію)
+                </button>
+                <button
+                  type="button"
+                  className="dg-button"
+                  disabled={modBusy}
+                  onClick={() => submitModeration('appeal_rejected', 'Апеляцію відхилено.')}
+                >
+                  <X size={16} aria-hidden /> Відхилити апеляцію
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="dg-button dg-primary"
+                  style={{ background: '#dc2626', borderColor: '#dc2626', color: '#fff' }}
+                  disabled={modBusy}
+                  onClick={() =>
+                    submitModeration(
+                      'approved',
+                      'Заявку підтверджено модератором, ліцензію відкликано.'
+                    )
+                  }
+                >
+                  <Check size={16} aria-hidden /> Схвалити (відкликати ліцензію)
+                </button>
+                <button
+                  type="button"
+                  className="dg-button"
+                  disabled={modBusy}
+                  onClick={() =>
+                    submitModeration(
+                      'rejected',
+                      'Заявку відхилено модератором — підстав для відкликання недостатньо.'
+                    )
+                  }
+                >
+                  <X size={16} aria-hidden /> Відхилити заявку (залишити ліцензію)
+                </button>
+                <button
+                  type="button"
+                  className="dg-button"
+                  disabled={modBusy}
+                  onClick={() => submitModeration('requires_information')}
+                >
+                  Запросити уточнення
+                </button>
+                {data.status === 'pending_review' && (
+                  <button
+                    type="button"
+                    className="dg-button"
+                    disabled={modBusy}
+                    onClick={() =>
+                      submitModeration('under_review', 'Заявку взято в роботу модератором.')
+                    }
+                  >
+                    Взяти на розгляд
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* Дії розробника щодо власної заявки */}
+      {data.owner && pending && (
+        <section className="sf-personal-panel sf-personal-form">
+          <h2>Дії розробника</h2>
+          {data.status === 'requires_information' && (
+            <>
+              <label>
+                Додаткові уточнення для модератора
+                <textarea
+                  rows={3}
+                  maxLength={3000}
+                  placeholder="Надайте інформацію, яку запросив модератор…"
+                  value={ownerNote}
+                  onChange={(event) => setOwnerNote(event.target.value)}
+                />
+              </label>
+              <button
+                type="button"
+                className="dg-button dg-primary"
+                disabled={ownerBusy || !ownerNote.trim()}
+                onClick={() => submitOwnerAction('provide_information')}
+              >
+                Надіслати уточнення
+              </button>
+            </>
+          )}
+          <div>
+            <button
+              type="button"
+              className="dg-button"
+              disabled={ownerBusy}
+              onClick={() => submitOwnerAction('cancelled')}
+            >
+              Скасувати власну заявку
+            </button>
+          </div>
+        </section>
+      )}
 
       <section className="sf-personal-panel">
         <h2>Історія розгляду</h2>
@@ -185,7 +347,7 @@ export default function RevocationDetail(data: {
                 <strong>{revocationStatuses[event.action] ?? event.action}</strong>
                 <small>
                   {timestamp(event.at)}
-                  {event.actor ? ` · Модератор/учасник #${event.actor}` : ''}
+                  {event.actor ? ` · Учасник #${event.actor}` : ''}
                 </small>
               </div>
               {event.note && (
@@ -197,52 +359,6 @@ export default function RevocationDetail(data: {
           ))}
         </ul>
       </section>
-
-      {actions.length > 0 && (
-        <form
-          className="sf-personal-panel sf-personal-form"
-          onSubmit={(event) => {
-            event.preventDefault()
-            form.patch(path, { preserveScroll: true, onSuccess: () => form.reset() })
-          }}
-        >
-          <h2>{data.moderator ? 'Рішення модератора' : 'Дії із заявкою'}</h2>
-          <label>
-            Дія
-            <select
-              required
-              value={form.data.action}
-              onChange={(event) => form.setData('action', event.target.value)}
-            >
-              <option value="">Оберіть дію</option>
-              {actions.map((action) => (
-                <option key={action} value={action}>
-                  {revocationStatuses[action] ?? action}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Коментар / обґрунтування рішення
-            <textarea
-              rows={3}
-              required
-              maxLength={3000}
-              placeholder="Поясніть ухвалене рішення або надайте запитані модератором уточнення…"
-              value={form.data.note}
-              onChange={(event) => form.setData('note', event.target.value)}
-            />
-          </label>
-          {Object.values(form.errors).map((error) => (
-            <p role="alert" className="sf-error-inline" key={error}>
-              {error}
-            </p>
-          ))}
-          <button className="dg-button dg-primary" disabled={form.processing}>
-            Підтвердити дію
-          </button>
-        </form>
-      )}
 
       {data.buyer && data.status === 'approved' && !data.appealStatus && (
         <form

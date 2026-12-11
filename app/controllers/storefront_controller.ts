@@ -5,6 +5,7 @@ import UserReview from '#models/user_review'
 import ProjectRelease from '#models/project_release'
 import ProductLicense from '#models/product_license'
 import { sqlTime } from '#services/license_keys'
+import { recordProjectView } from '#services/project_analytics'
 
 export default class StorefrontController {
   async index({ auth, inertia, request, params }: HttpContext) {
@@ -14,6 +15,7 @@ export default class StorefrontController {
     const query = Project.query().whereNotNull('publishedAt')
     if (params.project) {
       const project = await query.where('publishedSlug', params.project).firstOrFail()
+      await recordProjectView(project.id).catch(() => {})
       const selected = project.forStorefront()
       const license =
         auth.user &&

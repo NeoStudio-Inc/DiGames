@@ -51,6 +51,7 @@ import {
   type ConsoleLicensesPayload,
   type ConsoleProjectUsersPayload,
 } from '~/console/project_audience'
+import { ProjectAnalytics, type ProjectAnalyticsPayload } from '~/console/project_analytics'
 import { ProjectReleases } from '~/console/project_releases'
 import type { ConsoleRelease } from '~/console/release_types'
 import {
@@ -101,6 +102,7 @@ type Props = {
   canGenerateKeys: boolean
   projectLicenses: ConsoleLicensesPayload | null
   projectUsers: ConsoleProjectUsersPayload | null
+  projectAnalytics: ProjectAnalyticsPayload | null
 }
 const globalSections = ['', 'projects', 'docs']
 const projectSections = [
@@ -114,6 +116,9 @@ const projectSections = [
   'license-keys',
   'users',
   'licenses',
+  'analytics',
+  'analytics/sales',
+  'analytics/audience',
 ]
 
 export default function DeveloperConsole({
@@ -130,6 +135,7 @@ export default function DeveloperConsole({
   canGenerateKeys,
   projectLicenses,
   projectUsers,
+  projectAnalytics,
 }: Props) {
   const { url } = usePage()
   const path = url.split('?')[0].replace(/\/$/, '')
@@ -206,6 +212,13 @@ export default function DeveloperConsole({
         return <ProjectLicenses projectId={project.id} data={projectLicenses} />
       if (section === 'users' && projectUsers)
         return <ProjectUsers projectId={project.id} data={projectUsers} />
+      if (
+        (section === 'analytics' ||
+          section === 'analytics/sales' ||
+          section === 'analytics/audience') &&
+        projectAnalytics
+      )
+        return <ProjectAnalytics project={project} data={projectAnalytics} section={section} />
       if (section === 'reviews')
         return <ProjectReviews projectId={project.id} reviews={userReviews} />
       if (section === 'publication')

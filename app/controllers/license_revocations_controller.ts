@@ -245,8 +245,8 @@ export default class LicenseRevocationsController {
     const row = await records().where('request.id', params.id).firstOrFail()
     const owner = Number(row.owner_id) === user.id
     const buyer = Number(row.buyer_id) === user.id
-    const moderator = user.isModerator && !buyer && !owner && Number(row.requested_by) !== user.id
-    if (!owner && !buyer && !user.isModerator) {
+    const moderator = Boolean(user.isModerator)
+    if (!owner && !buyer && !moderator) {
       throw new Exception('Заявку не знайдено.', { status: 404 })
     }
     const events = await db
@@ -276,7 +276,6 @@ export default class LicenseRevocationsController {
       owner,
       buyer,
       moderator,
-      isOwnModerationConflict: user.isModerator && !moderator,
       events: events.map((event) => ({
         id: Number(event.id),
         action: String(event.action),
@@ -306,11 +305,7 @@ export default class LicenseRevocationsController {
         : null
 
       const owner = Number(snapshot.owner_id) === user.id
-      const moderator =
-        user.isModerator &&
-        !owner &&
-        Number(row.requested_by) !== user.id &&
-        Number(buyer?.user_id) !== user.id
+      const moderator = Boolean(user.isModerator)
       const ownerAction = action === 'cancelled' || action === 'provide_information'
       if (ownerAction ? !owner : !moderator) throw new Exception('Доступ закрито.', { status: 403 })
 
@@ -377,7 +372,13 @@ export default class LicenseRevocationsController {
     })
     session.flash(
       changed ? 'success' : 'error',
-      changed ? 'Рішення збережено.' : 'Дія недоступна для поточного статусу.'
+      changed
+        ? action === 'approved'
+          ? 'Заявку схвалено — ліцензію відкликано у гравця.'
+          : action === 'rejected'
+            ? 'Заявку відхилено — ліцензія залишається активною у гравця.'
+            : 'Рішення збережено.'
+        : 'Дія недоступна для поточного статусу.'
     )
     return response.redirect().toPath(`/license-revocations/${params.id}`)
   }
