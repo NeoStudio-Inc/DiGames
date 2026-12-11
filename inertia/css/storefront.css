@@ -73,6 +73,13 @@
   display: grid;
   gap: 16px;
 }
+.sf-downloads > section {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--dg-line);
+  border-radius: 12px;
+  background: var(--dc-panel);
+}
 .sf-release-row {
   display: flex;
   flex-wrap: wrap;
@@ -83,7 +90,7 @@
   padding: 16px;
   border: 1px solid var(--dg-line);
   border-radius: 10px;
-  background: var(--dc-panel);
+  background: var(--dc-canvas);
 }
 .sf-release-row > div {
   flex: 1 1 220px;
