@@ -54,7 +54,7 @@ export type ModerationReview = Review & {
   publishedSlug: string | null
 }
 
-export type UserReviewStatus = 'approved' | 'pending' | 'rejected'
+export type UserReviewStatus = 'approved' | 'pending' | 'rejected' | 'removed'
 
 export type UserReview = {
   id: number
@@ -64,13 +64,12 @@ export type UserReview = {
   reply: string | null
   repliedAt: string | null
   authorName: string | null
+  authorProfile: string | null
   createdAt: string
   updatedAt: string
 }
 
-export type UserReviewForDeveloper = UserReview & {
-  authorEmail: string
-}
+export type UserReviewForDeveloper = UserReview
 
 export type ModerationUserReview = {
   id: number
@@ -99,6 +98,7 @@ export const reviewStatusLabels: Record<UserReviewStatus, string> = {
   approved: 'Схвалено',
   pending: 'На перевірці',
   rejected: 'Відхилено',
+  removed: 'Видалено',
 }
 
 export const kindLabels = { game: 'Гра', app: 'Застосунок' }

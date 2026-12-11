@@ -1,14 +1,15 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import db from '@adonisjs/lucid/services/db'
+import { Exception } from '@adonisjs/core/exceptions'
 import { DateTime } from 'luxon'
 import ProjectReview, { reviewStatuses } from '#models/project_review'
 import UserReview from '#models/user_review'
 import { moderateProjectValidator, projectMessages } from '#validators/project'
 
 export default class ProjectModerationController {
-  async index({ auth, inertia, params, request, response }: HttpContext) {
+  async index({ auth, inertia, params, request }: HttpContext) {
     const user = auth.getUserOrFail()
-    if (!user.isModerator) return response.forbidden('Доступ до модерації закрито.')
+    if (!user.isModerator) throw new Exception('Доступ до модерації закрито.', { status: 403 })
 
     const search = String(request.input('q', '')).trim().slice(0, 120)
     const historyStatuses = reviewStatuses.filter((status) => status !== 'pending')
@@ -63,16 +64,19 @@ export default class ProjectModerationController {
           .where('projectId', selected.projectId)
           .whereNot('id', selected.id)
           .whereIn('status', historyStatuses)
+          .preload('reviewer')
           .orderBy('decidedAt', 'desc')
           .orderBy('id', 'desc')
-          .limit(6)
       : []
     return inertia.render('project_moderation', {
       reviews: results.all().map(format),
       selected: selected && format(selected),
       pendingCount: Number(pending.$extras.total),
       history,
-      previous: previous.map((review) => review.forDeveloper()),
+      previous: previous.map((review) => ({
+        ...review.forDeveloper(),
+        reviewer: review.reviewer?.fullName || review.reviewer?.email || null,
+      })),
       filters: { status, search, projectId: scopedProject },
       pagination: { page: results.currentPage, pageSize: results.perPage, total: results.total },
       pendingUserReviews: pendingUserReviews.map((r) => r.forModeration()),
@@ -81,7 +85,7 @@ export default class ProjectModerationController {
 
   async decide({ auth, params, request, response, session }: HttpContext) {
     const user = auth.getUserOrFail()
-    if (!user.isModerator) return response.forbidden('Доступ до модерації закрито.')
+    if (!user.isModerator) throw new Exception('Доступ до модерації закрито.', { status: 403 })
     const review = await ProjectReview.query()
       .where('id', params.reviewId)
       .preload('project')

@@ -23,14 +23,14 @@ export default class StorefrontController {
             .preload('author')
             .first()
         : null
-      const allRatings = [
-        ...reviews.map((r) => r.rating),
-        ...(myReview && myReview.status !== 'approved' ? [myReview.rating] : []),
-      ]
-      const avgRating =
-        allRatings.length
-          ? Math.round((allRatings.reduce((a, b) => a + b, 0) / allRatings.length) * 10) / 10
-          : null
+      const ratings = await UserReview.query()
+        .where('projectId', project.id)
+        .where('status', 'approved')
+        .avg('rating as average')
+        .count('* as total')
+        .firstOrFail()
+      const totalReviews = Number(ratings.$extras.total)
+      const avgRating = totalReviews ? Math.round(Number(ratings.$extras.average) * 10) / 10 : null
       return inertia.render('home', {
         projects: [],
         selected: project.forStorefront(),
@@ -40,14 +40,16 @@ export default class StorefrontController {
         reviews: reviews.map((r) => r.forStorefront()),
         myReview: myReview ? myReview.forStorefront() : null,
         avgRating,
-        totalReviews: allRatings.length,
+        totalReviews,
       })
     }
     if (section === 'games' || section === 'apps')
       query.where('publishedKind', section === 'games' ? 'game' : 'app')
     if (search) {
-      query.where((fields) =>
-        fields.whereLike('publishedName', `%${search}%`).orWhereLike('publishedSlug', `%${search}%`)
+      const pattern = `%${search.replace(/[!%_]/g, '!$&')}%`
+      query.whereRaw(
+        "(LOWER(published_name) LIKE LOWER(?) ESCAPE '!' OR LOWER(published_slug) LIKE LOWER(?) ESCAPE '!')",
+        [pattern, pattern]
       )
     }
     const results = await query

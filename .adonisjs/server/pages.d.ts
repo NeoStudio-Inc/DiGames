@@ -12,14 +12,16 @@ type ExtractProps<T> =
 
 declare module '@adonisjs/inertia/types' {
   export interface InertiaPages {
+    'account': ExtractProps<(typeof import('../../inertia/pages/account.tsx'))['default']>
     'auth/login': ExtractProps<(typeof import('../../inertia/pages/auth/login.tsx'))['default']>
     'auth/signup': ExtractProps<(typeof import('../../inertia/pages/auth/signup.tsx'))['default']>
     'developer_console': ExtractProps<(typeof import('../../inertia/pages/developer_console.tsx'))['default']>
     'developers': ExtractProps<(typeof import('../../inertia/pages/developers.tsx'))['default']>
+    'errors/forbidden': ExtractProps<(typeof import('../../inertia/pages/errors/forbidden.tsx'))['default']>
     'errors/not_found': ExtractProps<(typeof import('../../inertia/pages/errors/not_found.tsx'))['default']>
     'errors/server_error': ExtractProps<(typeof import('../../inertia/pages/errors/server_error.tsx'))['default']>
-    'errors/forbidden': ExtractProps<(typeof import('../../inertia/pages/errors/forbidden.tsx'))['default']>
     'home': ExtractProps<(typeof import('../../inertia/pages/home.tsx'))['default']>
+    'moderation_reports': ExtractProps<(typeof import('../../inertia/pages/moderation_reports.tsx'))['default']>
     'project_moderation': ExtractProps<(typeof import('../../inertia/pages/project_moderation.tsx'))['default']>
   }
 }

@@ -26,7 +26,11 @@ function Stars({ rating }: { rating: number }) {
 
 function StatusTag({ status }: { status: string }) {
   const color = status === 'approved' ? 'success' : status === 'pending' ? 'gold' : 'error'
-  return <Tag color={color}>{reviewStatusLabels[status as keyof typeof reviewStatusLabels] ?? status}</Tag>
+  return (
+    <Tag color={color}>
+      {reviewStatusLabels[status as keyof typeof reviewStatusLabels] ?? status}
+    </Tag>
+  )
 }
 
 function ReplyForm({
@@ -50,7 +54,10 @@ function ReplyForm({
       { reply: reply.trim() || null },
       {
         preserveScroll: true,
-        onFinish: () => { setBusy(false); onDone() },
+        onFinish: () => {
+          setBusy(false)
+          onDone()
+        },
       }
     )
   }
@@ -80,7 +87,13 @@ function ReplyForm({
               router.post(
                 `${root}/projects/${projectId}/reviews/${reviewId}/reply`,
                 { reply: null },
-                { preserveScroll: true, onFinish: () => { setBusy(false); onDone() } }
+                {
+                  preserveScroll: true,
+                  onFinish: () => {
+                    setBusy(false)
+                    onDone()
+                  },
+                }
               )
             }}
           >
@@ -102,12 +115,9 @@ export function ProjectReviews({
 }) {
   const [replyingTo, setReplyingTo] = useState<number | null>(null)
 
-  const avg =
-    reviews.length
-      ? Math.round(
-          (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length) * 10
-        ) / 10
-      : null
+  const avg = reviews.length
+    ? Math.round((reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length) * 10) / 10
+    : null
 
   const pendingCount = reviews.filter((r) => r.status === 'pending').length
 
@@ -126,9 +136,7 @@ export function ProjectReviews({
       )}
       {reviews.length === 0 ? (
         <Card>
-          <Typography.Text type="secondary">
-            Відгуків до цього проєкту ще немає.
-          </Typography.Text>
+          <Typography.Text type="secondary">Відгуків до цього проєкту ще немає.</Typography.Text>
         </Card>
       ) : (
         <Card>
@@ -154,14 +162,7 @@ export function ProjectReviews({
             columns={[
               {
                 title: 'Автор',
-                render: (_, r) => (
-                  <div>
-                    <div>{r.authorName || '—'}</div>
-                    <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                      {r.authorEmail}
-                    </Typography.Text>
-                  </div>
-                ),
+                render: (_, r) => r.authorName || '—',
               },
               {
                 title: 'Оцінка',
@@ -175,11 +176,12 @@ export function ProjectReviews({
                       ellipsis={{ rows: 2, expandable: true, symbol: 'більше' }}
                       style={{ margin: 0 }}
                     >
-                      {r.body}
+                      {r.status === 'removed' ? 'Відгук видалено модератором.' : r.body}
                     </Typography.Paragraph>
                     {r.reply && (
                       <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                        ↳ {r.reply.slice(0, 80)}{r.reply.length > 80 ? '…' : ''}
+                        ↳ {r.reply.slice(0, 80)}
+                        {r.reply.length > 80 ? '…' : ''}
                       </Typography.Text>
                     )}
                   </div>
@@ -200,6 +202,7 @@ export function ProjectReviews({
                 render: (_, r) => (
                   <Button
                     size="small"
+                    disabled={r.status === 'removed'}
                     onClick={() => setReplyingTo(replyingTo === r.id ? null : r.id)}
                   >
                     {r.reply ? 'Змінити відповідь' : 'Відповісти'}

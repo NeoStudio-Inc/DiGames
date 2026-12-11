@@ -1,0 +1,192 @@
+.sf-personal.dg-page {
+  padding-bottom: 0;
+}
+.sf-personal-header,
+.sf-personal-tabs,
+.sf-avatar-form,
+.sf-public-profile,
+.sf-message-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.sf-personal-header {
+  min-height: 64px;
+  justify-content: space-between;
+}
+.sf-personal-main {
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  gap: 16px;
+  padding-block: 28px 48px;
+}
+.sf-personal-main h1 {
+  font-size: clamp(27px, 5vw, 44px);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.sf-personal-tabs a,
+.sf-thread-list a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+}
+.sf-personal-tabs a:hover,
+.sf-thread-list a:hover,
+.sf-personal [aria-current='page'] {
+  background: var(--dc-soft);
+}
+.sf-personal-panel {
+  width: 100%;
+  min-width: 0;
+  padding: clamp(14px, 3vw, 24px);
+  border: 1px solid var(--dg-line);
+  border-radius: 12px;
+  background: var(--dc-panel);
+}
+.sf-personal-panel h2 {
+  margin-bottom: 8px;
+  font-size: 19px;
+}
+.sf-personal-form,
+.sf-personal-form label,
+.sf-personal-form fieldset,
+.sf-thread-list {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.sf-personal-form {
+  gap: 14px;
+}
+.sf-personal-form input:not([type='checkbox']),
+.sf-personal-form textarea,
+.sf-report-menu select {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--dg-line);
+  border-radius: 7px;
+  color: var(--dg-ink);
+  background: var(--dc-canvas);
+  font: inherit;
+}
+.sf-personal-form fieldset {
+  margin: 0;
+  border: 1px solid var(--dg-line);
+  border-radius: 8px;
+}
+.sf-personal-form fieldset label {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.sf-personal-form button {
+  justify-self: start;
+}
+.sf-profile-avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 76px;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--dc-soft);
+}
+.sf-profile-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.sf-avatar-form label {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+.sf-avatar-form input {
+  max-width: 100%;
+}
+.sf-personal button.dg-button:not(.dg-primary) {
+  border-color: var(--dg-line);
+  background: var(--dc-soft);
+  color: var(--dg-ink);
+}
+.sf-message-layout {
+  display: grid;
+  width: 100%;
+  gap: 14px;
+  align-items: start;
+}
+.sf-message-list,
+.sf-library-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sf-message-list li,
+.sf-library-list li {
+  min-width: 0;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--dc-soft);
+  overflow-wrap: anywhere;
+}
+.sf-message-list li[data-own='true'] {
+  border-inline-start: 3px solid var(--dc-accent);
+}
+.sf-message-list p,
+.sf-public-profile p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.sf-message-meta {
+  justify-content: space-between;
+}
+.sf-report-menu {
+  font-size: 13px;
+  color: var(--dg-ink);
+}
+.sf-report-menu summary {
+  display: inline-grid;
+  min-width: 32px;
+  min-height: 32px;
+  place-items: center;
+  border-radius: 7px;
+  cursor: pointer;
+  list-style: none;
+}
+.sf-report-menu summary::-webkit-details-marker {
+  display: none;
+}
+.sf-report-menu summary:hover {
+  background: var(--dc-soft);
+}
+.sf-report-menu form,
+.sf-report-menu label {
+  display: grid;
+  gap: 6px;
+}
+.sf-report-menu form {
+  padding: 10px;
+  border: 1px solid var(--dg-line);
+  border-radius: 8px;
+  background: var(--dc-panel);
+}
+.sf-report-menu form button {
+  justify-self: start;
+}
+.sf-error-panel {
+  width: min(100%, 640px);
+  margin: auto;
+}
+@media (min-width: 760px) {
+  .sf-message-layout {
+    grid-template-columns: minmax(200px, 1fr) minmax(0, 3fr);
+  }
+}

@@ -2,6 +2,7 @@ import { rm } from 'node:fs/promises'
 import app from '@adonisjs/core/services/app'
 import db from '@adonisjs/lucid/services/db'
 import { test } from '@japa/runner'
+import { DateTime } from 'luxon'
 import Project from '#models/project'
 import ProjectReview from '#models/project_review'
 import User from '#models/user'
@@ -160,6 +161,10 @@ test.group('Project snapshots', (group) => {
   })
 
   group.each.setup(async () => {
+    await db.from('content_reports').delete()
+    await db.from('direct_messages').delete()
+    await db.from('library_entries').delete()
+    await db.from('user_reviews').delete()
     await db.from('project_reviews').delete()
     await db.from('projects').delete()
     await db.from('users').delete()
@@ -346,6 +351,12 @@ test.group('Project snapshots', (group) => {
     assert.equal(live2.status, 200)
     assert.equal(live2.page?.props.selected.name, 'Alpha Game v2')
     assert.equal(live2.page?.props.selected.metadata.coverUrl, draftCover)
+    const history = await mod.getPage(`/moderation/projects/history/${review3.id}`)
+    assert.isTrue(
+      history.page?.props.previous.some(
+        (item: { reason: string }) => item.reason === 'Please adjust screenshots'
+      )
+    )
     const newCoverRes = await fetch(baseUrl + draftCover)
     assert.equal(newCoverRes.status, 200)
 
@@ -394,5 +405,139 @@ test.group('Project snapshots', (group) => {
     const row = await db.from('projects').where('id', created.id).firstOrFail()
     assert.equal(row.published_name, 'Alpha Game v2')
     assert.equal(row.published_slug, 'alpha-game-v2')
+  })
+
+  test('keeps account data private and moderates reports without hiding content early', async ({
+    assert,
+  }) => {
+    const password = 'Community-fixture-password'
+    const reader = await User.create({
+      email: 'reader@example.test',
+      password,
+      fullName: 'Читач',
+      allowMessages: true,
+    })
+    const writer = await User.create({
+      email: 'writer@example.test',
+      password,
+      fullName: 'Автор',
+      allowMessages: true,
+    })
+    const moderator = await User.create({
+      email: 'moderator@example.test',
+      password,
+      isModerator: true,
+    })
+    const readerSession = new TestSession(baseUrl)
+    const writerSession = new TestSession(baseUrl)
+    const moderatorSession = new TestSession(baseUrl)
+    const guest = new TestSession(baseUrl)
+    await readerSession.login(reader.email, password)
+    await writerSession.login(writer.email, password)
+    await moderatorSession.login(moderator.email, password)
+    await guest.initInertia()
+
+    assert.equal(await guest.getStatus(`/users/${writer.id}`), 404)
+    await writerSession.postJson(
+      '/profile',
+      {
+        fullName: 'Автор',
+        bio: 'Тестовий опис',
+        publicProfile: true,
+        publicLibrary: false,
+        allowMessages: true,
+      },
+      'PATCH'
+    )
+    const publicProfile = await guest.getPage(`/users/${writer.id}`)
+    assert.equal(publicProfile.page?.props.account.profile.bio, 'Тестовий опис')
+    assert.isNull(publicProfile.page?.props.account.library)
+    assert.notProperty(publicProfile.page?.props.account.profile, 'email')
+
+    const avatar = new FormData()
+    avatar.set('avatar', new Blob([pngBytes], { type: 'image/png' }), 'avatar.png')
+    await writerSession.request('/profile/avatar', { method: 'POST', body: avatar })
+    assert.equal(await guest.getStatus(`/users/${writer.id}/avatar`), 200)
+
+    const entry = validMetadataPayload(1, { name: 'Космічна гра 100%' })
+    const metadata = {
+      ...entry,
+      iconUrl: null,
+      coverUrl: null,
+      bannerUrl: null,
+      screenshotUrls: [],
+      trailerUrl: null,
+    }
+    const snapshot = {
+      name: String(entry.name),
+      slug: 'space-game',
+      kind: 'game' as const,
+      metadata,
+    }
+    const project = await Project.create({
+      ...snapshot,
+      ownerId: writer.id,
+      status: 'published',
+      version: 1,
+      publishedAt: DateTime.utc(),
+      publishedName: snapshot.name,
+      publishedSlug: snapshot.slug,
+      publishedKind: 'game',
+      publishedSnapshot: snapshot,
+    })
+    await db.table('library_entries').insert({
+      user_id: writer.id,
+      project_id: project.id,
+      purchase_reference: 'test-order',
+      purchased_title: snapshot.name,
+      created_at: DateTime.utc().toSQL({ includeOffset: false }),
+    })
+    assert.equal(
+      (await writerSession.getPage('/library')).page?.props.account.library[0].id,
+      project.id
+    )
+    assert.isNull((await guest.getPage(`/users/${writer.id}`)).page?.props.account.library)
+    assert.lengthOf(
+      (await guest.getPage('/catalog?q=' + encodeURIComponent('Космічна'))).page?.props.projects,
+      1
+    )
+    assert.lengthOf((await guest.getPage('/catalog?q=%25')).page?.props.projects, 1)
+    assert.lengthOf((await guest.getPage('/catalog?q=_')).page?.props.projects, 0)
+
+    await readerSession.postJson(`/messages/${writer.id}`, { body: 'Тестове повідомлення' })
+    const message = await db.from('direct_messages').firstOrFail()
+    assert.equal(
+      (await writerSession.getPage(`/messages/${reader.id}`)).page?.props.account.messages[0].body,
+      message.body
+    )
+    assert.equal(await moderatorSession.getStatus(`/messages/${reader.id}`), 404)
+    await writerSession.postJson(`/reports/message/${message.id}`, { reason: 'spam' })
+    const report = await db.from('content_reports').firstOrFail()
+    assert.isNull((await db.from('direct_messages').firstOrFail()).removed_at)
+    assert.equal(await writerSession.getStatus('/moderation/reports'), 403)
+    await moderatorSession.postJson(`/moderation/reports/${report.id}`, {
+      decision: 'remove_block',
+      duration: '7',
+    })
+    assert.isNotNull((await db.from('direct_messages').firstOrFail()).removed_at)
+    await reader.refresh()
+    assert.isTrue(reader.interactionsBlocked)
+    await readerSession.postJson(`/catalog/${project.slug}/reviews`, { rating: 5, body: 'Відгук' })
+    assert.lengthOf(await db.from('user_reviews'), 0)
+    await readerSession.postJson(`/messages/${writer.id}`, { body: 'Ще одне повідомлення' })
+    assert.lengthOf(await db.from('direct_messages'), 1)
+
+    const projectPath = `/catalog/${project.slug}`
+    await writerSession.postJson(projectPath + '/reviews', { rating: 4, body: 'Приклад відгуку' })
+    const review = await db.from('user_reviews').firstOrFail()
+    await readerSession.postJson(`/reports/review/${review.id}`, { reason: 'harassment' })
+    const reviewReport = await db.from('content_reports').where('kind', 'review').firstOrFail()
+    assert.equal((await guest.getPage(projectPath)).page?.props.avgRating, 4)
+    await moderatorSession.postJson(`/moderation/reports/${reviewReport.id}`, {
+      decision: 'remove',
+    })
+    assert.equal((await db.from('user_reviews').firstOrFail()).status, 'removed')
+    assert.isNull((await guest.getPage(projectPath)).page?.props.avgRating)
+    assert.isFalse((await User.findOrFail(writer.id)).interactionsBlocked)
   })
 })

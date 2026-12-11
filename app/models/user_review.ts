@@ -4,7 +4,7 @@ import type { DateTime } from 'luxon'
 import Project from '#models/project'
 import User from '#models/user'
 
-export const userReviewStatuses = ['approved', 'pending', 'rejected'] as const
+export const userReviewStatuses = ['approved', 'pending', 'rejected', 'removed'] as const
 export type UserReviewStatus = (typeof userReviewStatuses)[number]
 
 const spamWords = [
@@ -79,20 +79,14 @@ export default class UserReview extends BaseModel {
     return {
       id: this.id,
       rating: this.rating,
-      body: this.body,
+      body: this.status === 'removed' ? '' : this.body,
       status: this.status,
-      reply: this.reply,
+      reply: this.status === 'removed' ? null : this.reply,
       repliedAt: this.repliedAt?.toISO() ?? null,
       authorName: this.author?.fullName || null,
+      authorProfile: this.author?.publicProfile ? `/users/${this.userId}` : null,
       createdAt: this.createdAt.toISO()!,
       updatedAt: this.updatedAt.toISO()!,
-    }
-  }
-
-  forDeveloper() {
-    return {
-      ...this.forStorefront(),
-      authorEmail: this.author?.email ?? '',
     }
   }
 

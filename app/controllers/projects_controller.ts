@@ -112,7 +112,7 @@ export default class ProjectsController {
       reviews: reviews.map((review) => review.forDeveloper()),
       canRepublish: !!project && canRepublish(project, reviews),
       canModerate: owner.isModerator,
-      userReviews: userReviews.map((r) => r.forDeveloper()),
+      userReviews: userReviews.map((r) => r.forStorefront()),
     })
   }
 

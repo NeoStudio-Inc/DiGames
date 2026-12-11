@@ -16,6 +16,9 @@ const Projects = () => import('#controllers/projects_controller')
 const ProjectModeration = () => import('#controllers/project_moderation_controller')
 const ProjectMedia = () => import('#controllers/project_media_controller')
 const UserReviews = () => import('#controllers/user_reviews_controller')
+const Profiles = () => import('#controllers/profiles_controller')
+const Messages = () => import('#controllers/messages_controller')
+const Reports = () => import('#controllers/content_reports_controller')
 
 router.get('/', [Storefront, 'index']).as('home')
 for (const section of [
@@ -25,17 +28,17 @@ for (const section of [
   'sales',
   'collections',
   'news',
-  'library',
   'favorites',
   'purchases',
   'subscriptions',
   'cart',
-  'profile',
   'support',
 ]) {
   router.get('/' + section, [Storefront, 'index']).as('storefront.' + section)
 }
 router.get('/catalog/:project', [Storefront, 'index']).as('storefront.project')
+router.get('/users/:id', [Profiles, 'show']).where('id', router.matchers.number())
+router.get('/users/:id/avatar', [Profiles, 'avatar']).where('id', router.matchers.number())
 router
   .get('/project-media/:id/:filename', [ProjectMedia, 'show'])
   .where('id', router.matchers.number())
@@ -54,6 +57,22 @@ router
 
 router
   .group(() => {
+    router.get('/profile', [Profiles, 'settings'])
+    router.patch('/profile', [Profiles, 'update'])
+    router.post('/profile/avatar', [Profiles, 'uploadAvatar'])
+    router.delete('/profile/avatar', [Profiles, 'removeAvatar'])
+    router.get('/library', [Profiles, 'library'])
+    router.get('/messages', [Messages, 'index']).as('messages.index')
+    router
+      .get('/messages/:id', [Messages, 'index'])
+      .where('id', router.matchers.number())
+      .as('messages.thread')
+    router.post('/messages/:id', [Messages, 'send']).where('id', router.matchers.number())
+    router.post('/reports/:kind/:id', [Reports, 'store']).where('id', router.matchers.number())
+    router.get('/moderation/reports', [Reports, 'index'])
+    router
+      .post('/moderation/reports/:id', [Reports, 'decide'])
+      .where('id', router.matchers.number())
     router.get('/developers/console', [Projects, 'console']).as('developer_console.home')
     router
       .get('/developers/console/projects/create', [Projects, 'console'])

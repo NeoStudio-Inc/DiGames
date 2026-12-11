@@ -14,11 +14,12 @@ import {
   Timeline,
   Typography,
 } from 'antd'
-import { ArrowLeft, Check, ClipboardList, ExternalLink, History, Shield } from 'lucide-react'
+import { ArrowLeft, Check, ExternalLink, History } from 'lucide-react'
 import { useState } from 'react'
 import { ActionLink } from '~/console/action_link'
 import { ConsoleShell } from '~/console/layout'
-import { root, timestamp } from '~/console/model'
+import { moderationMenu } from '~/console/moderation_menu'
+import { timestamp } from '~/console/model'
 import {
   kindLabels,
   statusLabels,
@@ -34,6 +35,7 @@ import { type ModerationUserReview } from '~/console/project_types'
 
 const route = '/moderation/projects'
 const historyRoute = route + '/history'
+type HistoryReview = Review & { reviewer: string | null }
 type Filter = ReviewStatus | 'all'
 type Decision = 'approved' | 'changes_requested' | 'rejected'
 type Props = {
@@ -41,7 +43,7 @@ type Props = {
   selected: ModerationReview | null
   pendingCount: number
   history: boolean
-  previous: Review[]
+  previous: HistoryReview[]
   filters: { status: Filter; search: string; projectId: number | null }
   pagination: { page: number; pageSize: number; total: number }
   pendingUserReviews: ModerationUserReview[]
@@ -56,7 +58,7 @@ function ReviewDetail({
   review: ModerationReview
   back: string
   history: boolean
-  previous: Review[]
+  previous: HistoryReview[]
 }) {
   const { snapshot } = review
   const { metadata } = snapshot
@@ -177,43 +179,50 @@ function ReviewDetail({
         </div>
         <Card title="Перебіг розгляду">
           <Timeline
-            items={[
-              {
-                children: (
-                  <>
-                    <Typography.Text strong>Заявку надіслано</Typography.Text>
-                    <br />
-                    {review.owner}
-                    <br />
-                    {timestamp(review.createdAt)}
-                  </>
-                ),
-              },
-              ...(review.decidedAt
-                ? [
-                    {
-                      children: (
-                        <>
-                          <Typography.Text strong>{statusLabels[review.status]}</Typography.Text>
-                          <br />
-                          {review.reviewer && (
-                            <>
-                              {review.reviewer}
-                              <br />
-                            </>
-                          )}
-                          {timestamp(review.decidedAt)}
-                          {review.reason && (
-                            <Typography.Paragraph className="dc-preserve-lines">
-                              {review.reason}
-                            </Typography.Paragraph>
-                          )}
-                        </>
-                      ),
-                    },
-                  ]
-                : []),
-            ]}
+            items={[...previous, review]
+              .flatMap((item) => [
+                {
+                  at: item.createdAt,
+                  children: (
+                    <>
+                      <Typography.Text strong>Заявку №{item.id} надіслано</Typography.Text>
+                      <br />
+                      {review.owner}
+                      <br />
+                      {timestamp(item.createdAt)}
+                    </>
+                  ),
+                },
+                ...(item.decidedAt
+                  ? [
+                      {
+                        at: item.decidedAt,
+                        children: (
+                          <>
+                            <Typography.Text strong>
+                              {statusLabels[item.status]} · №{item.id}
+                            </Typography.Text>
+                            <br />
+                            {item.reviewer && (
+                              <>
+                                {item.reviewer}
+                                <br />
+                              </>
+                            )}
+                            {timestamp(item.decidedAt)}
+                            {item.reason && (
+                              <Typography.Paragraph className="dc-preserve-lines">
+                                {item.reason}
+                              </Typography.Paragraph>
+                            )}
+                          </>
+                        ),
+                      },
+                    ]
+                  : []),
+              ])
+              .sort((left, right) => left.at.localeCompare(right.at))
+              .map(({ children }) => ({ children }))}
           />
           {review.status === 'pending' && !review.ownProject && (
             <Space direction="vertical" style={{ width: '100%' }}>
@@ -308,11 +317,7 @@ export default function ProjectModeration({
     <ConsoleShell
       title="Модерація проєктів"
       moderation
-      menu={[
-        { path: route, name: 'Черга модерації', icon: <Shield size={17} /> },
-        { path: historyRoute, name: 'Історія модерації', icon: <History size={17} /> },
-        { path: root, name: 'Кабінет розробника', icon: <ClipboardList size={17} /> },
-      ]}
+      menu={moderationMenu}
       breadcrumbs={[
         { title: <Link href={back}>{history ? 'Історія модерації' : 'Черга модерації'}</Link> },
         ...(selected ? [{ title: `Заявка №${selected.id}` }] : []),
@@ -434,7 +439,10 @@ export default function ProjectModeration({
           </Card>
           {!history && pendingUserReviews.length > 0 && (
             <>
-              <Heading title="Відгуки на перевірку" subtitle={`Очікують рішення: ${pendingUserReviews.length}`} />
+              <Heading
+                title="Відгуки на перевірку"
+                subtitle={`Очікують рішення: ${pendingUserReviews.length}`}
+              />
               <Card>
                 <Table<ModerationUserReview>
                   rowKey="id"

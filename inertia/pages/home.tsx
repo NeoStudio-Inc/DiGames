@@ -171,8 +171,18 @@ function Cards({ projects, compact = false }: { projects: PublicProject[]; compa
   )
 }
 
-export default function Home({ projects, selected, search, page, lastPage, reviews, myReview, avgRating, totalReviews }: Props) {
-  const { url, props } = usePage()
+export default function Home({
+  projects,
+  selected,
+  search,
+  page,
+  lastPage,
+  reviews,
+  myReview,
+  avgRating,
+  totalReviews,
+}: Props) {
+  const { url, props, flash } = usePage()
   const path = url.split('?')[0]
   const catalogPath = path === '/games' || path === '/apps' ? path : '/catalog'
   const [q, setQ] = useState(search)
@@ -301,9 +311,9 @@ export default function Home({ projects, selected, search, page, lastPage, revie
                 <div>
                   <Link href="/developers/console">Кабінет розробника</Link>
                   {user.isModerator && <Link href="/moderation/projects">Консоль модерації</Link>}
-                  <button type="button" onClick={() => setNotice(true)}>
-                    Профіль
-                  </button>
+                  <Link href="/profile">Профіль</Link>
+                  <Link href="/library">Бібліотека</Link>
+                  <Link href="/messages">Повідомлення</Link>
                   <Link href="/logout" method="post" as="button">
                     <LogOut size={15} /> Вийти
                   </Link>
@@ -319,6 +329,11 @@ export default function Home({ projects, selected, search, page, lastPage, revie
         {searchOpen && <div className="dg-wrap sf-real-header-search">{searchForm(true)}</div>}
       </header>
       <main id="sf-main">
+        {(flash.error || flash.success) && (
+          <p className="dg-wrap sf-real-empty" role={flash.error ? 'alert' : 'status'}>
+            {flash.error || flash.success}
+          </p>
+        )}
         {path === '/' && (
           <section className="sf-hero">
             <div className="dg-wrap">

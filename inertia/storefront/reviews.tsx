@@ -2,6 +2,9 @@ import { router } from '@inertiajs/react'
 import { Star } from 'lucide-react'
 import { useState } from 'react'
 import type { UserReview } from '~/console/project_types'
+import { Link } from '@adonisjs/inertia/react'
+import { ReportAction } from './report_action'
+import '../css/account.css'
 
 function Stars({ rating, max = 5, size = 14 }: { rating: number; max?: number; size?: number }) {
   return (
@@ -19,13 +22,7 @@ function Stars({ rating, max = 5, size = 14 }: { rating: number; max?: number; s
   )
 }
 
-function StarsInput({
-  value,
-  onChange,
-}: {
-  value: number
-  onChange: (v: number) => void
-}) {
+function StarsInput({ value, onChange }: { value: number; onChange: (v: number) => void }) {
   const [hover, setHover] = useState(0)
   return (
     <div className="sf-stars-input" role="group" aria-label="Оцінка від 1 до 5">
@@ -42,14 +39,16 @@ function StarsInput({
             onMouseLeave={() => setHover(0)}
             onClick={() => onChange(v)}
           >
-            <Star size={22} fill={active ? '#f59e0b' : 'none'} color={active ? '#f59e0b' : 'currentColor'} />
+            <Star
+              size={22}
+              fill={active ? '#f59e0b' : 'none'}
+              color={active ? '#f59e0b' : 'currentColor'}
+            />
           </button>
         )
       })}
       {value > 0 && (
-        <span style={{ fontSize: 13, marginLeft: 6, color: 'var(--dg-muted)' }}>
-          {value} / 5
-        </span>
+        <span style={{ fontSize: 13, marginLeft: 6, color: 'var(--dg-muted)' }}>{value} / 5</span>
       )}
     </div>
   )
@@ -70,20 +69,35 @@ function ReviewItem({
   return (
     <div className="sf-review-item">
       <div className="sf-review-item-top">
-        <span className="sf-review-author">{review.authorName || 'Анонім'}</span>
+        {review.authorProfile ? (
+          <Link className="sf-review-author" href={review.authorProfile}>
+            {review.authorName || 'Гравець'}
+          </Link>
+        ) : (
+          <span className="sf-review-author">{review.authorName || 'Анонім'}</span>
+        )}
         <Stars rating={review.rating} />
         <span className="sf-review-date">{date}</span>
+        {!isOwn && <ReportAction kind="review" id={review.id} />}
         {isOwn && onEdit && (
           <button
             type="button"
             onClick={onEdit}
-            style={{ fontSize: 12, color: 'var(--dg-blue)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+            style={{
+              fontSize: 12,
+              color: 'var(--dg-blue)',
+              background: 'none',
+              border: 'none',
+              cursor: 'pointer',
+              padding: 0,
+            }}
           >
             Редагувати
           </button>
         )}
       </div>
       <p className="sf-review-body">{review.body}</p>
+      {review.status === 'removed' && isOwn && <p>Відгук видалено модератором.</p>}
       {review.status === 'pending' && isOwn && (
         <p className="sf-review-pending">Відгук на перевірці модератором.</p>
       )}
@@ -112,15 +126,23 @@ function ReviewForm({
   const [error, setError] = useState('')
 
   function submit() {
-    if (rating < 1) { setError('Оберіть оцінку від 1 до 5.'); return }
-    if (!body.trim()) { setError('Напишіть текст відгуку.'); return }
+    if (rating < 1) {
+      setError('Оберіть оцінку від 1 до 5.')
+      return
+    }
+    if (!body.trim()) {
+      setError('Напишіть текст відгуку.')
+      return
+    }
     setError('')
     setBusy(true)
     const url = `/catalog/${slug}/reviews`
     const opts = {
       preserveScroll: true,
       onFinish: () => setBusy(false),
-      onSuccess: () => { onDone?.() },
+      onSuccess: () => {
+        onDone?.()
+      },
     }
     if (initial) {
       router.patch(url, { rating, body }, opts)
@@ -156,7 +178,13 @@ function ReviewForm({
           <button
             type="button"
             onClick={onDone}
-            style={{ fontSize: 13, color: 'var(--dg-muted)', background: 'none', border: 'none', cursor: 'pointer' }}
+            style={{
+              fontSize: 13,
+              color: 'var(--dg-muted)',
+              background: 'none',
+              border: 'none',
+              cursor: 'pointer',
+            }}
           >
             Скасувати
           </button>
@@ -184,9 +212,10 @@ export function ReviewsTab({
   const [editing, setEditing] = useState(false)
 
   const showForm = loggedIn && (!myReview || editing)
-  const list = myReview && myReview.status !== 'approved'
-    ? reviews
-    : reviews.filter((r) => !myReview || r.id !== myReview.id)
+  const list =
+    myReview && myReview.status !== 'approved'
+      ? reviews
+      : reviews.filter((r) => !myReview || r.id !== myReview.id)
 
   return (
     <div>
@@ -199,28 +228,28 @@ export function ReviewsTab({
             <span>({totalReviews})</span>
           </span>
         )}
-        {totalReviews === 0 && <span style={{ fontSize: 13, color: 'var(--dg-muted)' }}>Відгуків ще немає</span>}
+        {totalReviews === 0 && (
+          <span style={{ fontSize: 13, color: 'var(--dg-muted)' }}>Відгуків ще немає</span>
+        )}
       </div>
 
       {!loggedIn && (
         <div className="sf-review-login-prompt">
           <p style={{ color: 'var(--dg-muted)' }}>Увійдіть, щоб залишити відгук.</p>
-          <a className="dg-button dg-primary" href="/login">Увійти</a>
+          <a className="dg-button dg-primary" href="/login">
+            Увійти
+          </a>
         </div>
       )}
 
       {myReview && !editing && (
-        <ReviewItem
-          review={myReview}
-          isOwn
-          onEdit={() => setEditing(true)}
-        />
+        <ReviewItem review={myReview} isOwn onEdit={() => setEditing(true)} />
       )}
 
       {showForm && (
         <ReviewForm
           slug={slug}
-          initial={editing ? myReview ?? undefined : undefined}
+          initial={editing ? (myReview ?? undefined) : undefined}
           onDone={editing ? () => setEditing(false) : undefined}
         />
       )}
