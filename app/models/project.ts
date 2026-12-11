@@ -1,10 +1,11 @@
 import { isDeepStrictEqual } from 'node:util'
 import { BaseModel, belongsTo, column } from '@adonisjs/lucid/orm'
 import type { BelongsTo } from '@adonisjs/lucid/types/relations'
-import type { DateTime } from 'luxon'
+import { DateTime } from 'luxon'
 import User from '#models/user'
 
 export const projectKinds = ['game', 'app'] as const
+export const projectDistributions = ['free', 'paid'] as const
 export const projectStatuses = [
   'draft',
   'pending',
@@ -13,6 +14,7 @@ export const projectStatuses = [
   'published',
 ] as const
 export type ProjectKind = (typeof projectKinds)[number]
+export type ProjectDistribution = (typeof projectDistributions)[number]
 export type ProjectStatus = (typeof projectStatuses)[number]
 export const editableProjectStatuses: ProjectStatus[] = [
   'draft',
@@ -73,7 +75,16 @@ export default class Project extends BaseModel {
   declare ownerId: number
 
   @column()
-  declare distribution: 'free' | 'paid'
+  declare distribution: ProjectDistribution
+
+  @column({ consume: (value) => Number(value ?? 0) })
+  declare priceUah: number
+
+  @column({ consume: (value) => Number(value ?? 0) })
+  declare discountPercent: number
+
+  @column.dateTime()
+  declare discountEndsAt: DateTime | null
 
   @belongsTo(() => User, { foreignKey: 'ownerId' })
   declare owner: BelongsTo<typeof User>
@@ -124,6 +135,34 @@ export default class Project extends BaseModel {
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime
 
+  get activeDiscountPercent() {
+    if (this.distribution !== 'paid') return 0
+    const percent = Number(this.discountPercent ?? 0)
+    if (percent <= 0) return 0
+    if (this.discountEndsAt && this.discountEndsAt <= DateTime.utc()) return 0
+    return Math.min(95, percent)
+  }
+
+  get finalPriceUah() {
+    if (this.distribution !== 'paid') return 0
+    const base = Math.max(0, Number(this.priceUah ?? 0))
+    const discount = this.activeDiscountPercent
+    if (discount <= 0 || base <= 0) return base
+    return Math.max(1, Math.round((base * (100 - discount)) / 100))
+  }
+
+  pricing() {
+    const paid = this.distribution === 'paid'
+    return {
+      distribution: this.distribution,
+      priceUah: paid ? Number(this.priceUah ?? 0) : 0,
+      discountPercent: paid ? Number(this.discountPercent ?? 0) : 0,
+      discountEndsAt: paid ? (this.discountEndsAt?.toISO() ?? null) : null,
+      activeDiscountPercent: this.activeDiscountPercent,
+      finalPriceUah: this.finalPriceUah,
+    }
+  }
+
   snapshot(): ProjectSnapshot {
     return { name: this.name, slug: this.slug, kind: this.kind, metadata: this.metadata }
   }
@@ -144,6 +183,7 @@ export default class Project extends BaseModel {
   forDeveloper() {
     return {
       ...this.snapshot(),
+      ...this.pricing(),
       id: this.id,
       status: this.status,
       version: this.version,
@@ -165,7 +205,7 @@ export default class Project extends BaseModel {
       slug: live.slug,
       kind: live.kind,
       metadata,
-      distribution: this.distribution,
+      ...this.pricing(),
     }
   }
 }

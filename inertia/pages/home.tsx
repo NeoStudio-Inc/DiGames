@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
+import { hryvnia } from '~/console/model'
 import { inProgress, kindLabels, type PublicProject } from '~/console/project_types'
 import { graphiteColors, graphiteStyle } from '~/components/graphite_theme'
 import { coverAccent } from '~/storefront/cover_accent'
@@ -44,8 +45,17 @@ const nav = [
   ['Акції', '/sales'],
   ['Новини', '/news'],
 ] as const
-const browse = ['/', '/catalog', '/games', '/apps']
+const browse = ['/', '/catalog', '/games', '/apps', '/sales']
 const href = (project: PublicProject) => '/catalog/' + project.slug
+
+function priceLabel(project: PublicProject) {
+  if (project.distribution !== 'paid') return 'Безкоштовно'
+  if (project.activeDiscountPercent > 0) {
+    return `${hryvnia(project.finalPriceUah)} (−${project.activeDiscountPercent}%)`
+  }
+  return hryvnia(project.priceUah)
+}
+
 const footerGroups = [
   {
     title: 'Вітрина',
@@ -61,6 +71,7 @@ const footerGroups = [
     title: 'Гравцям',
     links: [
       ['Бібліотека', '/library'],
+      ['Баланс та історія', '/balance'],
       ['Обране', '/favorites'],
       ['Покупки', '/purchases'],
       ['Підтримка', '/support'],
@@ -139,7 +150,11 @@ function FeaturedProject({ project }: { project: PublicProject }) {
         )}
       </div>
       <div className="sf-feature-labels">
-        <span>{[kindLabels[project.kind], metadata.category].filter(Boolean).join(' · ')}</span>
+        <span>
+          {[kindLabels[project.kind], metadata.category, priceLabel(project)]
+            .filter(Boolean)
+            .join(' · ')}
+        </span>
         <h3>{project.name}</h3>
         {metadata.summary && <p>{metadata.summary}</p>}
       </div>
@@ -163,7 +178,9 @@ function Cards({ projects, compact = false }: { projects: PublicProject[]; compa
               </span>
               <h3>{project.name}</h3>
               <p>{project.metadata.summary}</p>
-              <small>{project.metadata.studio}</small>
+              <small>
+                {project.metadata.studio} · <strong>{priceLabel(project)}</strong>
+              </small>
             </div>
             {compact && <ArrowRight className="sf-recent-arrow" size={18} aria-hidden />}
           </Link>
@@ -191,7 +208,8 @@ export default function Home({
 }: Props) {
   const { url, props, flash } = usePage()
   const path = url.split('?')[0]
-  const catalogPath = path === '/games' || path === '/apps' ? path : '/catalog'
+  const catalogPath =
+    path === '/games' || path === '/apps' || path === '/sales' ? path : '/catalog'
   const [q, setQ] = useState(search)
   const [notice, setNotice] = useState(false)
   const input = useRef<HTMLInputElement>(null)
@@ -316,6 +334,7 @@ export default function Home({
                   {(user.fullName || user.email).slice(0, 2).toUpperCase()}
                 </summary>
                 <div>
+                  <Link href="/balance">Баланс · {hryvnia(Number(user.balanceUah ?? 0))}</Link>
                   <Link href="/developers/console">Кабінет розробника</Link>
                   {user.isModerator && <Link href="/moderation/projects">Консоль модерації</Link>}
                   <Link href="/profile">Профіль</Link>
@@ -398,7 +417,9 @@ export default function Home({
                     ? 'Ігри'
                     : path === '/apps'
                       ? 'Застосунки'
-                      : 'Каталог'}
+                      : path === '/sales'
+                        ? 'Акції та знижки'
+                        : 'Каталог'}
               </h2>
               {path === '/' && (
                 <Link className="sf-more" href="/catalog">

@@ -9,6 +9,8 @@ import {
   Descriptions,
   Form,
   Input,
+  InputNumber,
+  Radio,
   Select,
   Space,
   Table,
@@ -18,12 +20,27 @@ import {
 import { ArrowUpRight, Layers3, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { ActionLink } from './action_link'
-import { root, timestamp } from './model'
-import { kindLabels, statusLabels, type Project, type Review } from './project_types'
+import { hryvnia, root, timestamp } from './model'
+import {
+  distributionLabels,
+  kindLabels,
+  statusLabels,
+  type Project,
+  type ProjectDistribution,
+  type Review,
+} from './project_types'
 import { Empty, Heading, Confirm } from './ui'
 
 export const projectHref = (id: number, section = '') =>
   `${root}/projects/${id}${section ? '/' + section : ''}`
+
+function formatProjectPrice(project: Pick<Project, 'distribution' | 'priceUah' | 'activeDiscountPercent' | 'finalPriceUah'>) {
+  if (project.distribution !== 'paid') return 'Безкоштовно'
+  if (project.activeDiscountPercent > 0) {
+    return `${hryvnia(project.finalPriceUah)} (−${project.activeDiscountPercent}%, було ${hryvnia(project.priceUah)})`
+  }
+  return hryvnia(project.priceUah)
+}
 
 export function ProjectBadge({ status }: { status: keyof typeof statusLabels }) {
   const color = {
@@ -123,7 +140,7 @@ export function ProjectList({ projects, overview }: { projects: Project[]; overv
           <Table<Project>
             rowKey="id"
             dataSource={visible}
-            scroll={{ x: 660 }}
+            scroll={{ x: 760 }}
             pagination={{ pageSize: 10, hideOnSinglePage: true }}
             locale={{ emptyText: 'Проєктів не знайдено' }}
             columns={[
@@ -142,6 +159,7 @@ export function ProjectList({ projects, overview }: { projects: Project[]; overv
                 ),
               },
               { title: 'Тип', render: (_, project) => kindLabels[project.kind] },
+              { title: 'Ціна', render: (_, project) => formatProjectPrice(project) },
               {
                 title: 'Статус',
                 render: (_, project) => <ProjectStatusBadges project={project} />,
@@ -245,6 +263,133 @@ function CatalogChecks({
         </div>
       </Form.Item>
     </div>
+  )
+}
+
+function ProjectPricingCard({ project }: { project: Project }) {
+  const form = useForm({
+    priceUah: project.priceUah || 1,
+    discountPercent: project.discountPercent || 0,
+    discountEndsAt: project.discountEndsAt ? project.discountEndsAt.slice(0, 10) : '',
+  })
+  const previewFinal =
+    form.data.discountPercent > 0
+      ? Math.max(1, Math.round((form.data.priceUah * (100 - form.data.discountPercent)) / 100))
+      : form.data.priceUah
+
+  function submit() {
+    if (form.processing) return
+    form.transform((values) => ({
+      priceUah: Number(values.priceUah),
+      discountPercent: Number(values.discountPercent || 0),
+      discountEndsAt: values.discountPercent > 0 && values.discountEndsAt ? values.discountEndsAt : null,
+    }))
+    form.patch(projectHref(project.id, 'pricing'), { preserveScroll: true })
+  }
+
+  return (
+    <Card title="Монетизація та знижки">
+      <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+        <Space wrap>
+          <Typography.Text strong>Тип розповсюдження:</Typography.Text>
+          <Tag color={project.distribution === 'paid' ? 'blue' : 'default'}>
+            {distributionLabels[project.distribution]}
+          </Tag>
+          <Typography.Text type="secondary">
+            Тип фіксується при створенні проєкту та не може бути змінений.
+          </Typography.Text>
+        </Space>
+        {project.distribution === 'paid' && (
+          <Form layout="vertical" onFinish={submit} disabled={form.processing}>
+            <div className="dc-grid dc-three">
+              <Form.Item
+                label="Фіксована ціна (грн)"
+                htmlFor="pricing-price"
+                required
+                help={form.errors.priceUah}
+                validateStatus={form.errors.priceUah ? 'error' : undefined}
+              >
+                <InputNumber
+                  id="pricing-price"
+                  min={1}
+                  max={1000000}
+                  precision={0}
+                  style={{ width: '100%' }}
+                  addonAfter="грн"
+                  value={form.data.priceUah}
+                  onChange={(value) => form.setData('priceUah', Number(value ?? 1))}
+                />
+              </Form.Item>
+              <Form.Item
+                label="Знижка (%)"
+                htmlFor="pricing-discount"
+                help={form.errors.discountPercent || '0 — без знижки (макс. 95%)'}
+                validateStatus={form.errors.discountPercent ? 'error' : undefined}
+              >
+                <InputNumber
+                  id="pricing-discount"
+                  min={0}
+                  max={95}
+                  precision={0}
+                  style={{ width: '100%' }}
+                  addonAfter="%"
+                  value={form.data.discountPercent}
+                  onChange={(value) => form.setData('discountPercent', Number(value ?? 0))}
+                />
+              </Form.Item>
+              <Form.Item
+                label="Знижка діє до (необов’язково)"
+                htmlFor="pricing-discount-ends"
+                help={form.errors.discountEndsAt || 'Залиште порожнім для безстрокової знижки'}
+                validateStatus={form.errors.discountEndsAt ? 'error' : undefined}
+              >
+                <Input
+                  id="pricing-discount-ends"
+                  type="date"
+                  disabled={form.data.discountPercent <= 0}
+                  value={form.data.discountEndsAt}
+                  onChange={(event) => form.setData('discountEndsAt', event.target.value)}
+                />
+              </Form.Item>
+            </div>
+            <Space wrap align="center" style={{ justifyContent: 'space-between', width: '100%' }}>
+              <Typography.Text>
+                Підсумкова ціна у вітрині:{' '}
+                <strong>{hryvnia(previewFinal)}</strong>
+                {form.data.discountPercent > 0 && (
+                  <>
+                    {' '}
+                    <Typography.Text delete type="secondary">
+                      {hryvnia(form.data.priceUah)}
+                    </Typography.Text>{' '}
+                    <Tag color="green">−{form.data.discountPercent}%</Tag>
+                  </>
+                )}
+              </Typography.Text>
+              <Space wrap>
+                {form.data.discountPercent > 0 && (
+                  <Button
+                    htmlType="button"
+                    onClick={() =>
+                      form.setData((values) => ({
+                        ...values,
+                        discountPercent: 0,
+                        discountEndsAt: '',
+                      }))
+                    }
+                  >
+                    Прибрати знижку
+                  </Button>
+                )}
+                <Button type="primary" htmlType="submit" loading={form.processing}>
+                  Зберегти ціну та знижку
+                </Button>
+              </Space>
+            </Space>
+          </Form>
+        )}
+      </Space>
+    </Card>
   )
 }
 
@@ -355,127 +500,150 @@ export function ProjectEditor({
           />
         )
       )}
-      <Form layout="vertical" onFinish={submit} disabled={locked || form.processing}>
-        <div className="dc-stack">
-          <Card title="Основні відомості">
-            <div className="dc-grid dc-two">
-              {input('name', 'Назва', { required: true, maxLength: 120 })}
-              {input('slug', 'Адреса у вітрині', {
-                required: true,
-                maxLength: 80,
-                extra: 'Наприклад, my-project',
-              })}
-              <Form.Item label="Тип" htmlFor="project-kind" required>
-                <Select
-                  id="project-kind"
-                  value={form.data.kind}
-                  onChange={(kind: Project['kind']) => {
-                    const next = kinds[kind]
-                    form.setData((values) => ({
-                      ...values,
-                      kind,
-                      category: next.categories.includes(values.category) ? values.category : '',
-                      genres: values.genres.filter((value) => next.genres.includes(value)),
-                    }))
-                  }}
-                  options={Object.entries(kindLabels).map(([value, label]) => ({ value, label }))}
+      <div className="dc-stack">
+        <ProjectPricingCard
+          key={`${project.id}-${project.priceUah}-${project.discountPercent}-${project.discountEndsAt ?? ''}`}
+          project={project}
+        />
+        <Form layout="vertical" onFinish={submit} disabled={locked || form.processing}>
+          <div className="dc-stack">
+            <Card title="Основні відомості">
+              <div className="dc-grid dc-two">
+                {input('name', 'Назва', { required: true, maxLength: 120 })}
+                {input('slug', 'Адреса у вітрині', {
+                  required: true,
+                  maxLength: 80,
+                  extra: 'Наприклад, my-project',
+                })}
+                <Form.Item label="Тип" htmlFor="project-kind" required>
+                  <Select
+                    id="project-kind"
+                    value={form.data.kind}
+                    onChange={(kind: Project['kind']) => {
+                      const next = kinds[kind]
+                      form.setData((values) => ({
+                        ...values,
+                        kind,
+                        category: next.categories.includes(values.category) ? values.category : '',
+                        genres: values.genres.filter((value) => next.genres.includes(value)),
+                      }))
+                    }}
+                    options={Object.entries(kindLabels).map(([value, label]) => ({ value, label }))}
+                  />
+                </Form.Item>
+                {input('studio', 'Студія або розробник', { required: true, maxLength: 120 })}
+                {input('summary', 'Короткий опис', { required: true, maxLength: 240 })}
+              </div>
+              {input('description', 'Повний опис', { required: true, lines: 5, maxLength: 12000 })}
+            </Card>
+            <Card title="Класифікація у вітрині">
+              <div className="dc-grid dc-two">
+                <Form.Item
+                  label="Категорія"
+                  htmlFor="project-category"
+                  required
+                  help={errorFor('category')}
+                  validateStatus={errorFor('category') ? 'error' : undefined}
+                >
+                  <Select
+                    id="project-category"
+                    showSearch
+                    optionFilterProp="label"
+                    placeholder="Оберіть категорію"
+                    value={form.data.category || undefined}
+                    options={selectOptions(catalog.categories, form.data.category)}
+                    onChange={(value) => form.setData('category', value)}
+                  />
+                </Form.Item>
+                <Form.Item
+                  label="Віковий рейтинг"
+                  htmlFor="project-age-rating"
+                  help={errorFor('ageRating')}
+                  validateStatus={errorFor('ageRating') ? 'error' : undefined}
+                  extra="Вікова позначка у вітрині Дігеймс."
+                >
+                  <Select
+                    id="project-age-rating"
+                    allowClear
+                    placeholder="Оберіть вікову позначку"
+                    value={form.data.ageRating || undefined}
+                    options={selectOptions(ageRatings, form.data.ageRating)}
+                    onChange={(value) => form.setData('ageRating', value ?? '')}
+                  />
+                </Form.Item>
+                <CatalogChecks
+                  key={form.data.kind}
+                  label={form.data.kind === 'game' ? 'Жанри' : 'Типи застосунків'}
+                  options={catalog.genres}
+                  value={form.data.genres}
+                  onChange={(value) => form.setData('genres', value)}
+                  error={errorFor('genres')}
+                  max={maxGenres}
                 />
-              </Form.Item>
-              {input('studio', 'Студія або розробник', { required: true, maxLength: 120 })}
-              {input('summary', 'Короткий опис', { required: true, maxLength: 240 })}
-            </div>
-            {input('description', 'Повний опис', { required: true, lines: 5, maxLength: 12000 })}
-          </Card>
-          <Card title="Класифікація у вітрині">
-            <div className="dc-grid dc-two">
-              <Form.Item
-                label="Категорія"
-                htmlFor="project-category"
-                required
-                help={errorFor('category')}
-                validateStatus={errorFor('category') ? 'error' : undefined}
-              >
-                <Select
-                  id="project-category"
-                  showSearch
-                  optionFilterProp="label"
-                  placeholder="Оберіть категорію"
-                  value={form.data.category || undefined}
-                  options={selectOptions(catalog.categories, form.data.category)}
-                  onChange={(value) => form.setData('category', value)}
+                <CatalogChecks
+                  label="Платформи"
+                  options={platforms}
+                  value={form.data.platforms}
+                  onChange={(value) => form.setData('platforms', value)}
+                  error={errorFor('platforms')}
                 />
-              </Form.Item>
-              <Form.Item
-                label="Віковий рейтинг"
-                htmlFor="project-age-rating"
-                help={errorFor('ageRating')}
-                validateStatus={errorFor('ageRating') ? 'error' : undefined}
-                extra="Вікова позначка у вітрині Дігеймс."
-              >
-                <Select
-                  id="project-age-rating"
-                  allowClear
-                  placeholder="Оберіть вікову позначку"
-                  value={form.data.ageRating || undefined}
-                  options={selectOptions(ageRatings, form.data.ageRating)}
-                  onChange={(value) => form.setData('ageRating', value ?? '')}
+                <CatalogChecks
+                  label="Мови"
+                  options={languages}
+                  value={form.data.languages}
+                  onChange={(value) => form.setData('languages', value)}
+                  error={errorFor('languages')}
                 />
-              </Form.Item>
-              <CatalogChecks
-                key={form.data.kind}
-                label={form.data.kind === 'game' ? 'Жанри' : 'Типи застосунків'}
-                options={catalog.genres}
-                value={form.data.genres}
-                onChange={(value) => form.setData('genres', value)}
-                error={errorFor('genres')}
-                max={maxGenres}
-              />
-              <CatalogChecks
-                label="Платформи"
-                options={platforms}
-                value={form.data.platforms}
-                onChange={(value) => form.setData('platforms', value)}
-                error={errorFor('platforms')}
-              />
-              <CatalogChecks
-                label="Мови"
-                options={languages}
-                value={form.data.languages}
-                onChange={(value) => form.setData('languages', value)}
-                error={errorFor('languages')}
-              />
-            </div>
-          </Card>
-          <Card title="Контакти">
-            <div className="dc-grid dc-two">
-              {optionalFields.map(([key, label]) => input(key, label))}
-            </div>
-          </Card>
-          {!locked && (
-            <div className="dc-actions">
-              <Button type="primary" htmlType="submit" loading={form.processing}>
-                Зберегти зміни
-              </Button>
-              <ActionLink href={projectHref(project.id)}>Скасувати</ActionLink>
-            </div>
-          )}
-        </div>
-      </Form>
+              </div>
+            </Card>
+            <Card title="Контакти">
+              <div className="dc-grid dc-two">
+                {optionalFields.map(([key, label]) => input(key, label))}
+              </div>
+            </Card>
+            {!locked && (
+              <div className="dc-actions">
+                <Button type="primary" htmlType="submit" loading={form.processing}>
+                  Зберегти зміни
+                </Button>
+                <ActionLink href={projectHref(project.id)}>Скасувати</ActionLink>
+              </div>
+            )}
+          </div>
+        </Form>
+      </div>
     </>
   )
 }
 
 export function CreateProject() {
-  const form = useForm({ name: '', kind: 'game' })
+  const form = useForm<{
+    name: string
+    kind: Project['kind']
+    distribution: ProjectDistribution
+    priceUah: number | null
+  }>({
+    name: '',
+    kind: 'game',
+    distribution: 'free',
+    priceUah: null,
+  })
+
+  function submit() {
+    form.transform((values) => ({
+      name: values.name,
+      kind: values.kind,
+      distribution: values.distribution,
+      priceUah: values.distribution === 'paid' ? values.priceUah : null,
+    }))
+    form.post(root + '/projects')
+  }
+
   return (
     <>
       <Heading title="Створити проєкт" />
       <Card>
-        <Form
-          layout="vertical"
-          onFinish={() => form.post(root + '/projects')}
-          disabled={form.processing}
-        >
+        <Form layout="vertical" onFinish={submit} disabled={form.processing}>
           <Form.Item
             label="Назва"
             htmlFor="draft-name"
@@ -499,6 +667,56 @@ export function CreateProject() {
               options={Object.entries(kindLabels).map(([value, label]) => ({ value, label }))}
             />
           </Form.Item>
+          <Form.Item
+            label="Тип розповсюдження"
+            required
+            help={
+              form.errors.distribution ||
+              'Після створення проєкту змінити тип (безкоштовна чи платна) буде неможливо.'
+            }
+            validateStatus={form.errors.distribution ? 'error' : undefined}
+          >
+            <Radio.Group
+              value={form.data.distribution}
+              onChange={(event) => {
+                const next = event.target.value as ProjectDistribution
+                form.setData((values) => ({
+                  ...values,
+                  distribution: next,
+                  priceUah: next === 'paid' ? (values.priceUah ?? 99) : null,
+                }))
+              }}
+              optionType="button"
+              buttonStyle="solid"
+              options={[
+                { value: 'free', label: 'Безкоштовна' },
+                { value: 'paid', label: 'Платна' },
+              ]}
+            />
+          </Form.Item>
+          {form.data.distribution === 'paid' && (
+            <Form.Item
+              label="Ціна (грн)"
+              htmlFor="draft-price"
+              required
+              help={
+                form.errors.priceUah ||
+                'Надалі ви зможете змінювати фіксовану ціну та додавати знижки.'
+              }
+              validateStatus={form.errors.priceUah ? 'error' : undefined}
+            >
+              <InputNumber
+                id="draft-price"
+                min={1}
+                max={1000000}
+                precision={0}
+                style={{ width: 220 }}
+                addonAfter="грн"
+                value={form.data.priceUah}
+                onChange={(value) => form.setData('priceUah', value === null ? null : Number(value))}
+              />
+            </Form.Item>
+          )}
           <Button type="primary" htmlType="submit" loading={form.processing}>
             Створити чернетку
           </Button>
@@ -569,6 +787,11 @@ export function ProjectSummary({ project }: { project: Project }) {
               children: <ProjectStatusBadges project={project} />,
             },
             { key: 'type', label: 'Тип', children: kindLabels[project.kind] },
+            {
+              key: 'distribution',
+              label: 'Розповсюдження',
+              children: `${distributionLabels[project.distribution]} · ${formatProjectPrice(project)}`,
+            },
             { key: 'studio', label: 'Розробник', children: project.metadata.studio },
             { key: 'category', label: 'Категорія', children: project.metadata.category },
             { key: 'updated', label: 'Оновлено', children: timestamp(project.updatedAt) },

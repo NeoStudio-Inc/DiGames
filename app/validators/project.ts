@@ -1,5 +1,10 @@
 import vine, { SimpleMessagesProvider, ValidationError } from '@vinejs/vine'
-import { projectKinds, type ProjectKind, type ProjectMetadata } from '#models/project'
+import {
+  projectDistributions,
+  projectKinds,
+  type ProjectKind,
+  type ProjectMetadata,
+} from '#models/project'
 import { reviewDecisions } from '#models/project_review'
 import {
   ageRatings,
@@ -39,8 +44,18 @@ const fields = {
   supportEmail: vine.string().trim().email().maxLength(254).nullable().optional(),
 }
 
-export const createProjectValidator = vine.create({ name: fields.name, kind: fields.kind })
+export const createProjectValidator = vine.create({
+  name: fields.name,
+  kind: fields.kind,
+  distribution: vine.enum(projectDistributions),
+  priceUah: vine.number().withoutDecimals().min(1).max(1000000).nullable().optional(),
+})
 export const updateProjectValidator = vine.create({ ...fields, version: version() })
+export const updateProjectPricingValidator = vine.create({
+  priceUah: vine.number().withoutDecimals().min(1).max(1000000),
+  discountPercent: vine.number().withoutDecimals().min(0).max(95),
+  discountEndsAt: vine.string().trim().maxLength(40).nullable().optional(),
+})
 
 export function validateProjectCatalog(
   input: Awaited<ReturnType<typeof updateProjectValidator.validate>>,
@@ -84,6 +99,10 @@ export const projectMessages = new SimpleMessagesProvider({
   'required': 'Заповніть це поле.',
   'minLength': 'Заповніть це поле.',
   'maxLength': 'Максимальна довжина — {{ max }}.',
+  'number': 'Вкажіть числове значення.',
+  'withoutDecimals': 'Вкажіть ціле число.',
+  'min': 'Мінімальне значення — {{ min }}.',
+  'max': 'Максимальне значення — {{ max }}.',
   'slug.regex': 'Використовуйте малі латинські літери, цифри й дефіси.',
   'url': 'Вкажіть повну адресу, що починається з https:// або http://.',
   'email': 'Вкажіть коректну електронну адресу.',

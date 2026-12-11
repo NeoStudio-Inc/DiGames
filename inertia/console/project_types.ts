@@ -16,8 +16,15 @@ export type ProjectMetadata = {
   trailerUrl: string | null
 }
 
+export type ProjectDistribution = 'free' | 'paid'
+
 export type PublicProject = {
-  distribution?: 'free' | 'paid'
+  distribution: ProjectDistribution
+  priceUah: number
+  discountPercent: number
+  discountEndsAt: string | null
+  activeDiscountPercent: number
+  finalPriceUah: number
   name: string
   slug: string
   kind: 'game' | 'app'
@@ -103,4 +110,8 @@ export const reviewStatusLabels: Record<UserReviewStatus, string> = {
 }
 
 export const kindLabels = { game: 'Гра', app: 'Застосунок' }
+export const distributionLabels: Record<ProjectDistribution, string> = {
+  free: 'Безкоштовна',
+  paid: 'Платна',
+}
 export const inProgress = 'В розробці'

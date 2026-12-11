@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from '@adonisjs/inertia/react'
+import { hryvnia } from '~/console/model'
 import {
   inProgress,
   kindLabels,
@@ -65,7 +66,14 @@ export function ProjectDetail({
   const artwork = metadata.bannerUrl || metadata.coverUrl
   const localTrailer = metadata.trailerUrl?.startsWith('/project-media/')
   const ProjectIcon = project.kind === 'game' ? Gamepad2 : Monitor
+  const priceText =
+    project.distribution === 'paid'
+      ? project.activeDiscountPercent > 0
+        ? `${hryvnia(project.finalPriceUah)} (−${project.activeDiscountPercent}%, звичайна ціна ${hryvnia(project.priceUah)})`
+        : hryvnia(project.priceUah)
+      : 'Безкоштовно'
   const details = [
+    ['Ціна', priceText],
     ['Розробник', metadata.studio],
     ['Категорія', metadata.category],
     [project.kind === 'game' ? 'Жанри' : 'Типи застосунку', metadata.genres.join(', ')],
@@ -134,11 +142,29 @@ export function ProjectDetail({
                   as="button"
                   preserveScroll
                 >
-                  Отримати
+                  Отримати безкоштовно
                 </Link>
               ) : (
                 <Link className="dg-button sf-project-website" href="/login">
                   Увійти, щоб отримати
+                </Link>
+              ))}
+            {!hasLicense &&
+              project.distribution === 'paid' &&
+              (loggedIn ? (
+                <Link
+                  className="dg-button dg-primary"
+                  href={`/catalog/${project.slug}/purchase`}
+                  method="post"
+                  as="button"
+                  preserveScroll
+                >
+                  Придбати за {hryvnia(project.finalPriceUah)}
+                  {project.activeDiscountPercent > 0 ? ` (−${project.activeDiscountPercent}%)` : ''}
+                </Link>
+              ) : (
+                <Link className="dg-button dg-primary" href="/login">
+                  Увійти, щоб придбати ({hryvnia(project.finalPriceUah)})
                 </Link>
               ))}
             {metadata.website && (

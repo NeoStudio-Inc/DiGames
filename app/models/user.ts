@@ -9,6 +9,9 @@ export default class User extends compose(UserSchema, withAuthFinder(hash)) {
   @column({ consume: Boolean, serializeAs: null })
   declare isModerator: boolean
 
+  @column({ consume: (value) => Number(value ?? 0) })
+  declare balanceUah: number
+
   @column()
   declare bio: string | null
 

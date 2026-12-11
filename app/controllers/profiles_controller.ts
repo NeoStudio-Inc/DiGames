@@ -3,9 +3,12 @@ import db from '@adonisjs/lucid/services/db'
 import { Exception } from '@adonisjs/core/exceptions'
 import { readFile } from 'node:fs/promises'
 import vine from '@vinejs/vine'
+import { DateTime } from 'luxon'
 import { fileTypeFromBuffer } from 'file-type'
+import ProductLicense from '#models/product_license'
 import Project from '#models/project'
 import User from '#models/user'
+import { sqlTime } from '#services/license_keys'
 import { grantLibraryLicense, libraryEntries } from '#services/product_library'
 
 const settings = vine.create({
@@ -101,6 +104,53 @@ export default class ProfilesController {
         ? 'Продукт є у вашій бібліотеці.'
         : 'Для цього продукту безкоштовне отримання недоступне.'
     )
+    return response.redirect().back('/library')
+  }
+
+  async purchase({ auth, params, response, session }: HttpContext) {
+    const user = auth.getUserOrFail()
+    const outcome = await db.transaction(async (trx) => {
+      const project = await Project.query({ client: trx })
+        .whereNotNull('publishedAt')
+        .where('publishedSlug', params.project)
+        .forUpdate()
+        .firstOrFail()
+      if (project.distribution !== 'paid' || project.finalPriceUah < 1) return 'not_paid' as const
+      const existing = await ProductLicense.query({ client: trx })
+        .where('projectId', project.id)
+        .where('userId', user.id)
+        .first()
+      if (existing) {
+        return existing.effectiveStatus === 'active'
+          ? ('already_owned' as const)
+          : ('blocked' as const)
+      }
+      const account = await trx.from('users').where('id', user.id).forUpdate().firstOrFail()
+      const currentBalance = Number(account.balance_uah ?? 0)
+      const cost = project.finalPriceUah
+      if (currentBalance < cost) return 'insufficient' as const
+      const nextBalance = currentBalance - cost
+      await trx.from('users').where('id', user.id).update({ balance_uah: nextBalance })
+      await trx.table('balance_transactions').insert({
+        user_id: user.id,
+        type: 'purchase',
+        amount_uah: -cost,
+        balance_after: nextBalance,
+        description: `Покупка: ${project.publishedName ?? project.name}`,
+        project_id: project.id,
+        created_at: sqlTime(DateTime.utc()),
+      })
+      const granted = await grantLibraryLicense(trx, project, user.id, 'purchase', 'balance')
+      return granted ? ('purchased' as const) : ('blocked' as const)
+    })
+    const messages = {
+      purchased: 'Продукт придбано та додано до вашої бібліотеки.',
+      already_owned: 'Цей продукт уже є у вашій бібліотеці.',
+      insufficient: 'Недостатньо коштів на балансі. Поповніть баланс у розділі «Баланс та історія».',
+      not_paid: 'Цей продукт недоступний для покупки за баланс.',
+      blocked: 'Для цього продукту вже існує запис ліцензії.',
+    }
+    session.flash(outcome === 'purchased' ? 'success' : 'error', messages[outcome])
     return response.redirect().back('/library')
   }
 
