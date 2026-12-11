@@ -14,7 +14,7 @@ live_build="$project_dir/build"
 env_file="${DEPLOY_ENV_FILE:-$HOME/.config/di-games/.env}"
 export PATH="$HOME/.local/bin:$PATH:/usr/local/lib/nodejs/node-v24.6.0/bin"
 
-for command in node npm pm2 curl flock tar; do
+for command in node npm pm2 curl flock tar ss; do
   command -v "$command" >/dev/null || fail "Missing command: $command"
 done
 node -e 'process.exit(Number(process.versions.node.split(".")[0]) < 24 ? 1 : 0)' ||
@@ -38,12 +38,33 @@ exec 9>"$git_dir/deploy.lock"
 flock -n 9 || fail 'A deployment is already running'
 [[ "$(git branch --show-current)" == main ]] || fail 'The server checkout must be on main'
 git diff --quiet && git diff --cached --quiet || fail 'The server checkout has local changes'
+
+port_listeners() {
+  ss -H -ltnp "sport = :$port"
+}
+
+owns_listener() {
+  local pid=$1 listeners=$2
+  [[ "$pid" =~ ^[1-9][0-9]*$ && "$listeners" == *"pid=$pid,"* ]]
+}
+
+had_process=0
+pid=''
+if pm2 describe "$app_name" >/dev/null 2>&1; then
+  had_process=1
+  pid=$(pm2 pid "$app_name")
+fi
+listeners=$(port_listeners)
+if [[ -n "$listeners" ]] && ! owns_listener "$pid" "$listeners"; then
+  printf '%s\n' "$listeners" >&2
+  fail "Port $port is in use by a process other than PM2 app $app_name"
+fi
+
 git pull --ff-only origin main
 
 stage=$(mktemp -d "$git_dir/deploy.XXXXXXXX")
 swapped=0
 started=0
-had_process=0
 
 cleanup() {
   local status=$?
@@ -84,9 +105,6 @@ git archive HEAD | tar -xf - -C "$stage/source"
   node ace migration:run --force
 )
 
-if pm2 describe "$app_name" >/dev/null 2>&1; then
-  had_process=1
-fi
 if [[ -d "$live_build" ]]; then
   mv -- "$live_build" "$stage/previous-build"
 fi
@@ -98,7 +116,18 @@ if (( had_process )); then
 else
   pm2 start "$live_build/bin/server.js" --name "$app_name" --cwd "$live_build"
 fi
-curl --fail --silent --show-error --retry 10 --retry-all-errors --retry-delay 1 \
-  --max-time 3 --output /dev/null "http://127.0.0.1:$port/"
+healthy=0
+for attempt in {1..10}; do
+  pid=$(pm2 pid "$app_name")
+  listeners=$(port_listeners)
+  if owns_listener "$pid" "$listeners" &&
+    curl --fail --silent --noproxy '*' --max-time 3 --output /dev/null "http://127.0.0.1:$port/" &&
+    owns_listener "$pid" "$(port_listeners)" && [[ "$(pm2 pid "$app_name")" == "$pid" ]]; then
+    healthy=1
+    break
+  fi
+  sleep 1
+done
+(( healthy )) || fail "PM2 app $app_name did not serve HTTP on port $port"
 pm2 save
 printf 'Deployed %s\n' "$(git rev-parse --short HEAD)"
