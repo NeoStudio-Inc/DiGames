@@ -28,6 +28,7 @@ import { globalNav, projectNav, root } from '~/console/model'
 import { ProjectMedia } from '~/console/project_media'
 import {
   ProjectEditor,
+  CreateProject,
   ProjectList,
   ProjectPublication,
   ProjectSummary,
@@ -63,12 +64,19 @@ type Props = {
   projects: Project[]
   project: Project | null
   reviews: Review[]
+  canRepublish: boolean
   canModerate: boolean
 }
 const globalSections = ['', 'projects', 'docs']
 const projectSections = ['', 'store', 'media', 'publication']
 
-export default function DeveloperConsole({ projects, project, reviews, canModerate }: Props) {
+export default function DeveloperConsole({
+  projects,
+  project,
+  reviews,
+  canModerate,
+  canRepublish,
+}: Props) {
   const { url } = usePage()
   const path = url.split('?')[0].replace(/\/$/, '')
   const parts = path.slice(root.length).split('/').filter(Boolean)
@@ -106,7 +114,7 @@ export default function DeveloperConsole({ projects, project, reviews, canModera
         .find((item) => item.path === path)?.name || 'Кабінет'
 
   function content() {
-    if (creating) return <ProjectEditor />
+    if (creating) return <CreateProject />
     if (hasProjectPath && !project)
       return (
         <Empty title="Проєкт не знайдено">
@@ -118,7 +126,14 @@ export default function DeveloperConsole({ projects, project, reviews, canModera
       if (section === 'store') return <ProjectEditor key={project.version} project={project} />
       if (section === 'media') return <ProjectMedia project={project} />
       if (section === 'publication')
-        return <ProjectPublication key={project.version} project={project} reviews={reviews} />
+        return (
+          <ProjectPublication
+            key={project.version}
+            project={project}
+            reviews={reviews}
+            canRepublish={canRepublish}
+          />
+        )
     } else {
       if (!section || section === 'projects')
         return <ProjectList projects={projects} overview={!section} />

@@ -313,6 +313,53 @@ export function ProjectEditor({ project }: { project?: Project }) {
   )
 }
 
+export function CreateProject() {
+  const form = useForm({ name: '', kind: 'game' })
+  return (
+    <>
+      <Heading title="Створити проєкт" />
+      <Card>
+        <Form
+          layout="vertical"
+          onFinish={() => form.post(root + '/projects')}
+          disabled={form.processing}
+        >
+          <Form.Item
+            label="Назва"
+            htmlFor="draft-name"
+            required
+            help={form.errors.name}
+            validateStatus={form.errors.name ? 'error' : undefined}
+          >
+            <Input
+              id="draft-name"
+              required
+              maxLength={120}
+              value={form.data.name}
+              onChange={(event) => form.setData('name', event.target.value)}
+            />
+          </Form.Item>
+          <Form.Item label="Тип" htmlFor="draft-kind" required>
+            <Select
+              id="draft-kind"
+              value={form.data.kind}
+              onChange={(value) => form.setData('kind', value)}
+              options={Object.entries(kindLabels).map(([value, label]) => ({ value, label }))}
+            />
+          </Form.Item>
+          <Button type="primary" htmlType="submit" loading={form.processing}>
+            Створити чернетку
+          </Button>
+        </Form>
+      </Card>
+    </>
+  )
+}
+
+function metadataReady({ metadata: { summary, description, studio, category } }: Project) {
+  return [summary, description, studio, category].every((value) => value.trim())
+}
+
 export function ProjectSummary({ project }: { project: Project }) {
   return (
     <>
@@ -323,6 +370,38 @@ export function ProjectSummary({ project }: { project: Project }) {
           Публікація
         </ActionLink>
       </Heading>
+      <Card title="Чекліст підготовки">
+        <Space direction="vertical" style={{ width: '100%' }} size="middle">
+          {(
+            [
+              ['Інформація про проєкт', 'store', metadataReady(project), 'Обов’язково'],
+              [
+                'Іконка й обкладинка',
+                'media',
+                !!(project.metadata.iconUrl && project.metadata.coverUrl),
+                'За бажанням',
+              ],
+              [
+                'Скриншоти й трейлер',
+                'media',
+                !!(project.metadata.screenshotUrls.length && project.metadata.trailerUrl),
+                'За бажанням',
+              ],
+            ] as const
+          ).map(([label, section, ready, requirement]) => (
+            <div className="dc-section-title" key={label}>
+              <ActionLink href={projectHref(project.id, section)}>{label}</ActionLink>
+              <Tag color={ready ? 'success' : 'default'}>{ready ? 'Готово' : requirement}</Tag>
+            </div>
+          ))}
+          <div className="dc-section-title">
+            <ActionLink href={projectHref(project.id, 'publication')}>
+              Модерація та публікація
+            </ActionLink>
+            <ProjectBadge status={project.status} />
+          </div>
+        </Space>
+      </Card>
       <Card>
         <Descriptions
           column={{ xs: 1, md: 2 }}
@@ -342,7 +421,15 @@ export function ProjectSummary({ project }: { project: Project }) {
   )
 }
 
-export function ProjectPublication({ project, reviews }: { project: Project; reviews: Review[] }) {
+export function ProjectPublication({
+  project,
+  reviews,
+  canRepublish,
+}: {
+  project: Project
+  reviews: Review[]
+  canRepublish: boolean
+}) {
   const current = reviews[0]
   const action =
     project.status === 'published'
@@ -351,16 +438,17 @@ export function ProjectPublication({ project, reviews }: { project: Project; rev
         ? 'withdraw'
         : 'submit'
   const labels = {
-    submit: 'Надіслати на модерацію',
+    submit: canRepublish ? 'Опублікувати знову' : 'Надіслати на модерацію',
     withdraw: 'Відкликати заявку',
     unpublish: 'Зняти з публікації',
   }
   const details = {
-    submit:
-      'Модератор отримає поточні метадані. Під час перевірки редагування буде тимчасово заблоковано.',
+    submit: canRepublish
+      ? 'Схвалена версія знову з’явиться у вітрині.'
+      : 'Модератор отримає поточні метадані. Під час перевірки редагування буде тимчасово заблоковано.',
     withdraw: 'Заявку буде закрито, після чого можна буде редагувати чернетку.',
     unpublish:
-      'Сторінка проєкту зникне з каталогу. Для повторної публікації знадобиться нова модерація.',
+      'Проєкт зникне з вітрини. Його можна опублікувати знову, якщо схвалені дані залишаться тими самими.',
   }
   const form = useForm({ version: project.version, action })
   const [confirm, setConfirm] = useState(false)
@@ -372,6 +460,13 @@ export function ProjectPublication({ project, reviews }: { project: Project; rev
       <Card title="Дії з публікацією">
         <Space direction="vertical" size="middle">
           <Typography.Text>{details[action]}</Typography.Text>
+          {action === 'submit' && !canRepublish && !metadataReady(project) && (
+            <Alert
+              type="warning"
+              message="Спочатку заповніть інформацію про проєкт."
+              action={<ActionLink href={projectHref(project.id, 'store')}>Заповнити</ActionLink>}
+            />
+          )}
           {current?.reason && (
             <Alert
               type="info"
@@ -385,6 +480,7 @@ export function ProjectPublication({ project, reviews }: { project: Project; rev
               type={action === 'submit' ? 'primary' : 'default'}
               danger={action === 'unpublish'}
               loading={form.processing}
+              disabled={action === 'submit' && !canRepublish && !metadataReady(project)}
               onClick={() => setConfirm(true)}
             >
               {labels[action]}

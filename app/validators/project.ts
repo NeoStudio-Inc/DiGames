@@ -32,7 +32,7 @@ const fields = {
   supportEmail: vine.string().trim().email().maxLength(254).nullable().optional(),
 }
 
-export const createProjectValidator = vine.create(fields)
+export const createProjectValidator = vine.create({ name: fields.name, kind: fields.kind })
 export const updateProjectValidator = vine.create({ ...fields, version: version() })
 export const transitionProjectValidator = vine.create({
   version: version(),

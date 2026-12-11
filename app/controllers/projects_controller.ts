@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto'
+import { isDeepStrictEqual } from 'node:util'
 import type { HttpContext } from '@adonisjs/core/http'
 import db from '@adonisjs/lucid/services/db'
 import { DateTime } from 'luxon'
@@ -12,7 +14,12 @@ import {
 
 const projectsPath = '/developers/console/projects'
 const messagesProvider = projectMessages
-type ProjectInput = Awaited<ReturnType<typeof createProjectValidator.validate>>
+type ProjectInput = Omit<Awaited<ReturnType<typeof updateProjectValidator.validate>>, 'version'>
+
+function canRepublish(project: Project, reviews: ProjectReview[]) {
+  const decision = reviews.find((review) => !['pending', 'withdrawn'].includes(review.status))
+  return decision?.status === 'approved' && isDeepStrictEqual(decision.snapshot, project.snapshot())
+}
 
 function projectData(
   { name, slug, kind, summary, description, studio, category, ...input }: ProjectInput,
@@ -59,6 +66,7 @@ export default class ProjectsController {
       projects: projects.map((item) => item.forDeveloper()),
       project: project?.forDeveloper() ?? null,
       reviews: reviews.map((review) => review.forDeveloper()),
+      canRepublish: !!project && canRepublish(project, reviews),
       canModerate: owner.isModerator,
     })
   }
@@ -68,13 +76,20 @@ export default class ProjectsController {
     const input = await request.validateUsing(createProjectValidator, { messagesProvider })
     try {
       const project = await Project.create({
-        ...projectData(input),
+        ...projectData({
+          ...input,
+          slug: 'project-' + randomUUID(),
+          summary: '',
+          description: '',
+          studio: '',
+          category: '',
+        }),
         ownerId: owner.id,
         status: 'draft',
         version: 1,
       })
       session.flash('success', 'Чернетку проєкту створено.')
-      return response.redirect().toPath(`${projectsPath}/${project.id}/store`)
+      return response.redirect().toPath(`${projectsPath}/${project.id}`)
     } catch (error) {
       if (!duplicateSlug(error)) throw error
       session.flash('error', 'Цю адресу вже зайнято. Виберіть іншу.')
@@ -128,6 +143,24 @@ export default class ProjectsController {
       .where('ownerId', owner.id)
       .firstOrFail()
     const { version, action } = await request.validateUsing(transitionProjectValidator)
+    const reviews =
+      action === 'submit' && version === project.version
+        ? await ProjectReview.query()
+            .where('projectId', project.id)
+            .whereNotIn('status', ['pending', 'withdrawn'])
+            .orderBy('id', 'desc')
+            .limit(1)
+        : []
+    const republish = canRepublish(project, reviews)
+    const { summary, description, studio, category } = project.metadata
+    if (
+      action === 'submit' &&
+      !republish &&
+      ![summary, description, studio, category].every((value) => value.trim())
+    ) {
+      session.flash('error', 'Заповніть інформацію про проєкт перед надсиланням на модерацію.')
+      return response.redirect().toPath(`${projectsPath}/${project.id}/publication`)
+    }
     const expected = {
       submit: editableProjectStatuses,
       withdraw: ['pending'],
@@ -143,13 +176,13 @@ export default class ProjectsController {
           .where('version', version)
           .whereIn('status', expected[action])
           .update({
-            status: action === 'submit' ? 'pending' : 'draft',
+            status: republish ? 'published' : action === 'submit' ? 'pending' : 'draft',
             version: version + 1,
-            published_at: null,
+            published_at: republish ? now.toSQL({ includeOffset: false }) : null,
             updated_at: now.toSQL({ includeOffset: false }),
           })
         if (!updated) return false
-        if (action === 'submit') {
+        if (action === 'submit' && !republish) {
           await ProjectReview.create(
             {
               projectId: project.id,
@@ -168,7 +201,7 @@ export default class ProjectsController {
         return true
       }))
     const feedback = {
-      submit: 'Проєкт надіслано на модерацію.',
+      submit: republish ? 'Проєкт знову опубліковано.' : 'Проєкт надіслано на модерацію.',
       withdraw: 'Заявку відкликано. Проєкт знову в чернетках.',
       unpublish: 'Проєкт знято з публікації.',
     }
