@@ -33,6 +33,15 @@ export interface ApiDefinition {
     home: typeof routes['developer_console.home']
     create: typeof routes['developer_console.create']
     project: typeof routes['developer_console.project']
+    projectSection: typeof routes['developer_console.project_section']
     section: typeof routes['developer_console.section']
+    store: typeof routes['developer_console.store']
+    update: typeof routes['developer_console.update']
+    transition: typeof routes['developer_console.transition']
+  }
+  moderation: {
+    projects: typeof routes['moderation.projects']
+    review: typeof routes['moderation.review']
+    decide: typeof routes['moderation.decide']
   }
 }

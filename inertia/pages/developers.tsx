@@ -1,4 +1,5 @@
-import { Head, Link } from '@inertiajs/react'
+import { Link } from '@adonisjs/inertia/react'
+import { Head } from '@inertiajs/react'
 import { useEffect, useRef, useState } from 'react'
 import {
   ArrowDown,
@@ -176,15 +177,6 @@ const sdkPackages = [
   },
 ]
 
-const unpublished: Record<string, string> = {
-  'Каталог': 'Публічний каталог магазинів ще не опубліковано.',
-  'Статус системи': 'Публічну сторінку стану сервісів ще не опубліковано.',
-  'Підтримка':
-    'Канал підтримки ще не опубліковано. Відповіді на поширені запитання доступні на цій сторінці.',
-  'Умови використання': 'Умови використання ще не опубліковано.',
-  'Політика конфіденційності': 'Політику конфіденційності ще не опубліковано.',
-}
-
 function Brand() {
   return (
     <Link href="/" className="dg-brand">
@@ -302,18 +294,16 @@ export default function Developers() {
     <div className="dg-page" id="top" lang="uk">
       <Head title="Дігеймс для розробників">
         <meta
-          head-key="description"
           name="description"
           content="Створюйте магазини для ігор та застосунків, продавайте цифрові товари й підписки та автоматизуйте видачу покупок з Дігеймс."
         />
-        <meta head-key="og:title" property="og:title" content="Дігеймс для розробників" />
+        <meta property="og:title" content="Дігеймс для розробників" />
         <meta
-          head-key="og:description"
           property="og:description"
           content="Магазини, підписки та ліцензії для ігор і застосунків."
         />
-        <meta head-key="og:type" property="og:type" content="website" />
-        <meta head-key="og:locale" property="og:locale" content="uk_UA" />
+        <meta property="og:type" content="website" />
+        <meta property="og:locale" content="uk_UA" />
       </Head>
       <a href="#main-content" className="dg-skip">
         До основного вмісту
@@ -500,21 +490,17 @@ export default function Developers() {
                         {text}
                       </a>
                     ) : (
-                      <button key={label} type="button" className={className} disabled>
+                      <button
+                        key={label}
+                        type="button"
+                        className={className}
+                        onClick={() => showAvailability(label + ' · ' + name)}
+                      >
                         {text}
                       </button>
                     )
                   })}
                 </div>
-                {(!downloadUrl || !docsUrl) && (
-                  <p className="dg-sdk-status">
-                    {!downloadUrl && !docsUrl
-                      ? 'Пакет і документація ще недоступні.'
-                      : !downloadUrl
-                        ? 'Пакет ще недоступний.'
-                        : 'Документація ще недоступна.'}
-                  </p>
-                )}
               </article>
             ))}
           </div>
@@ -576,13 +562,19 @@ export default function Developers() {
                         </li>
                       ))}
                     </ul>
-                    <Link
-                      href={premium ? '/signup?plan=premium' : '/signup'}
-                      className={'dg-button ' + (premium ? 'dg-primary' : 'dg-secondary')}
-                    >
-                      {premium ? 'Обрати Преміальний' : 'Почати безкоштовно'}{' '}
-                      <ArrowRight size={16} />
-                    </Link>
+                    {premium ? (
+                      <button
+                        type="button"
+                        className="dg-button dg-primary"
+                        onClick={() => showAvailability('Преміальний тариф')}
+                      >
+                        Обрати Преміальний <ArrowRight size={16} />
+                      </button>
+                    ) : (
+                      <Link href="/signup" className="dg-button dg-secondary">
+                        Почати безкоштовно <ArrowRight size={16} />
+                      </Link>
+                    )}
                   </article>
                 ))}
               </div>
@@ -673,7 +665,7 @@ export default function Developers() {
             <nav aria-label="Платформа">
               <h2>Платформа</h2>
               <Link href="/">Головна</Link>
-              <button onClick={() => showAvailability('Каталог')}>Каталог</button>
+              <Link href="/catalog">Каталог</Link>
               <a href="#top">Для розробників</a>
               <a href="#pricing">Тарифи</a>
             </nav>
@@ -710,10 +702,10 @@ export default function Developers() {
           <House size={19} />
           Головна
         </Link>
-        <button onClick={() => showAvailability('Каталог')}>
+        <Link href="/catalog">
           <ShoppingBag size={19} />
           Каталог
-        </button>
+        </Link>
         <a href="#top" aria-current="page">
           <Code2 size={19} />
           Розробникам
@@ -731,7 +723,7 @@ export default function Developers() {
           </button>
         </form>
         <h2 id="dg-dialog-title">{dialog}</h2>
-        <p>{unpublished[dialog]}</p>
+        <p>В реализации</p>
         {dialog === 'Підтримка' && (
           <a
             className="dg-button dg-secondary"

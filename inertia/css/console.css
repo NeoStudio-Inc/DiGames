@@ -96,6 +96,29 @@
   gap: 16px;
   min-width: 0;
 }
+.dc-preserve-lines {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.dc-review-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+@media (min-width: 1100px) {
+  .dc-review-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(275px, 30%);
+  }
+}
+.dc-menu-toggle {
+  display: none;
+}
+@media (max-width: 767px) {
+  .dc-menu-toggle {
+    display: inline-flex;
+  }
+}
 .dc-stack {
   display: grid;
   align-content: start;

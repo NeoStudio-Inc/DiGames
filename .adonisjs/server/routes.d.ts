@@ -27,7 +27,14 @@ export type ScannedRoutes = {
     'developer_console.home': { paramsTuple?: []; params?: {} }
     'developer_console.create': { paramsTuple?: []; params?: {} }
     'developer_console.project': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'developer_console.project_section': { paramsTuple: [ParamValue,...ParamValue[]]; params: {'id': ParamValue,'*': ParamValue[]} }
     'developer_console.section': { paramsTuple: [...ParamValue[]]; params: {'*': ParamValue[]} }
+    'developer_console.store': { paramsTuple?: []; params?: {} }
+    'developer_console.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'developer_console.transition': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'moderation.projects': { paramsTuple?: []; params?: {} }
+    'moderation.review': { paramsTuple: [ParamValue]; params: {'reviewId': ParamValue} }
+    'moderation.decide': { paramsTuple: [ParamValue]; params: {'reviewId': ParamValue} }
     'session.destroy': { paramsTuple?: []; params?: {} }
   }
   GET: {
@@ -52,7 +59,10 @@ export type ScannedRoutes = {
     'developer_console.home': { paramsTuple?: []; params?: {} }
     'developer_console.create': { paramsTuple?: []; params?: {} }
     'developer_console.project': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'developer_console.project_section': { paramsTuple: [ParamValue,...ParamValue[]]; params: {'id': ParamValue,'*': ParamValue[]} }
     'developer_console.section': { paramsTuple: [...ParamValue[]]; params: {'*': ParamValue[]} }
+    'moderation.projects': { paramsTuple?: []; params?: {} }
+    'moderation.review': { paramsTuple: [ParamValue]; params: {'reviewId': ParamValue} }
   }
   HEAD: {
     'home': { paramsTuple?: []; params?: {} }
@@ -76,12 +86,21 @@ export type ScannedRoutes = {
     'developer_console.home': { paramsTuple?: []; params?: {} }
     'developer_console.create': { paramsTuple?: []; params?: {} }
     'developer_console.project': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'developer_console.project_section': { paramsTuple: [ParamValue,...ParamValue[]]; params: {'id': ParamValue,'*': ParamValue[]} }
     'developer_console.section': { paramsTuple: [...ParamValue[]]; params: {'*': ParamValue[]} }
+    'moderation.projects': { paramsTuple?: []; params?: {} }
+    'moderation.review': { paramsTuple: [ParamValue]; params: {'reviewId': ParamValue} }
   }
   POST: {
     'new_account.store': { paramsTuple?: []; params?: {} }
     'session.store': { paramsTuple?: []; params?: {} }
+    'developer_console.store': { paramsTuple?: []; params?: {} }
+    'developer_console.transition': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'moderation.decide': { paramsTuple: [ParamValue]; params: {'reviewId': ParamValue} }
     'session.destroy': { paramsTuple?: []; params?: {} }
+  }
+  PATCH: {
+    'developer_console.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
 }
 declare module '@adonisjs/core/types/http' {

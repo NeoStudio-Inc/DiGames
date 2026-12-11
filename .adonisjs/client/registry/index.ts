@@ -146,11 +146,53 @@ const routes = {
     tokens: [[0,"developers"],[0,"console"],[0,"projects"],[1,"id"]],
     types: placeholder as Registry['developer_console.project']['types'],
   },
+  'developer_console.project_section': {
+    methods: ["GET","HEAD"],
+    pattern: '/developers/console/projects/:id/*',
+    tokens: [[0,"developers"],[0,"console"],[0,"projects"],[1,"id"],[2,"*"]],
+    types: placeholder as Registry['developer_console.project_section']['types'],
+  },
   'developer_console.section': {
     methods: ["GET","HEAD"],
     pattern: '/developers/console/*',
     tokens: [[0,"developers"],[0,"console"],[2,"*"]],
     types: placeholder as Registry['developer_console.section']['types'],
+  },
+  'developer_console.store': {
+    methods: ["POST"],
+    pattern: '/developers/console/projects',
+    tokens: [[0,"developers"],[0,"console"],[0,"projects"]],
+    types: placeholder as Registry['developer_console.store']['types'],
+  },
+  'developer_console.update': {
+    methods: ["PATCH"],
+    pattern: '/developers/console/projects/:id',
+    tokens: [[0,"developers"],[0,"console"],[0,"projects"],[1,"id"]],
+    types: placeholder as Registry['developer_console.update']['types'],
+  },
+  'developer_console.transition': {
+    methods: ["POST"],
+    pattern: '/developers/console/projects/:id/publication',
+    tokens: [[0,"developers"],[0,"console"],[0,"projects"],[1,"id"],[0,"publication"]],
+    types: placeholder as Registry['developer_console.transition']['types'],
+  },
+  'moderation.projects': {
+    methods: ["GET","HEAD"],
+    pattern: '/moderation/projects',
+    tokens: [[0,"moderation"],[0,"projects"]],
+    types: placeholder as Registry['moderation.projects']['types'],
+  },
+  'moderation.review': {
+    methods: ["GET","HEAD"],
+    pattern: '/moderation/projects/:reviewId',
+    tokens: [[0,"moderation"],[0,"projects"],[1,"reviewId"]],
+    types: placeholder as Registry['moderation.review']['types'],
+  },
+  'moderation.decide': {
+    methods: ["POST"],
+    pattern: '/moderation/projects/:reviewId/decision',
+    tokens: [[0,"moderation"],[0,"projects"],[1,"reviewId"],[0,"decision"]],
+    types: placeholder as Registry['moderation.decide']['types'],
   },
   'session.destroy': {
     methods: ["POST"],
