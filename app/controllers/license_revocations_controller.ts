@@ -61,11 +61,10 @@ const records = () =>
       join.on('request.license_id', '=', 'license.id').orOn('key.license_id', '=', 'license.id')
     )
     .join('projects as project', (join) =>
-      join.on(
-        'project.id',
-        '=',
-        db.raw('COALESCE(request.project_id, batch.project_id, license.project_id)')
-      )
+      join
+        .on('project.id', '=', 'request.project_id')
+        .orOn('project.id', '=', 'batch.project_id')
+        .orOn('project.id', '=', 'license.project_id')
     )
     .join('users as developer', 'request.requested_by', 'developer.id')
     .leftJoin('users as buyer_user', 'license.user_id', 'buyer_user.id')
