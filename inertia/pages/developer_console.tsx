@@ -10,6 +10,7 @@ import {
   CreditCard,
   Database,
   Headphones,
+  Images,
   KeyRound,
   Layers3,
   LayoutDashboard,
@@ -38,7 +39,12 @@ import {
   type ProjectCatalogOptions,
 } from '~/console/project_ui'
 import { ProjectReviews } from '~/console/project_reviews'
-import { inProgress, type Project, type Review, type UserReviewForDeveloper } from '~/console/project_types'
+import {
+  inProgress,
+  type Project,
+  type Review,
+  type UserReviewForDeveloper,
+} from '~/console/project_types'
 import { Empty, Heading } from '~/console/ui'
 
 const icons = {
@@ -51,6 +57,7 @@ const icons = {
   support: Headphones,
   settings: Settings,
   publish: Upload,
+  media: Images,
   versions: Activity,
   products: Box,
   orders: ShoppingBag,
@@ -94,18 +101,22 @@ export default function DeveloperConsole({
   const hasProjectPath = parts[0] === 'projects' && !!parts[1] && !creating
   const section = hasProjectPath ? parts.slice(2).join('/') : parts.join('/')
   const menu: ConsoleMenu[] = project
-    ? projectNav.map(([name, children]) => ({
-        name,
-        children: children.map(([key, label, icon]) => {
-          const Icon = icons[icon]
-          return {
-            path: projectHref(project.id, key),
-            name: label,
-            icon: <Icon size={17} />,
-            unavailable: !projectSections.includes(key),
-          }
-        }),
-      }))
+    ? projectNav.map(([name, groupIcon, children]) => {
+        const GroupIcon = icons[groupIcon]
+        return {
+          name,
+          icon: <GroupIcon size={17} aria-hidden />,
+          children: children.map(([key, label, icon]) => {
+            const Icon = icons[icon]
+            return {
+              path: projectHref(project.id, key),
+              name: label,
+              icon: <Icon size={16} aria-hidden />,
+              unavailable: !projectSections.includes(key),
+            }
+          }),
+        }
+      })
     : globalNav.map(([key, name, icon]) => {
         const Icon = icons[icon]
         return {

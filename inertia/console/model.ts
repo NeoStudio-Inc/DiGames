@@ -50,10 +50,11 @@ export const globalNav = [
 export const projectNav = [
   [
     'Управління',
+    'overview',
     [
       ['', 'Огляд', 'overview'],
       ['store', 'Інформація про проєкт', 'projects'],
-      ['media', 'Медіа', 'publish'],
+      ['media', 'Медіа', 'media'],
       ['reviews', 'Відгуки', 'reviews'],
       ['publication', 'Публікація', 'publish'],
       ['versions', 'Версії та оновлення', 'versions'],
@@ -61,6 +62,7 @@ export const projectNav = [
   ],
   [
     'Магазин',
+    'orders',
     [
       ['products', 'Цифрові товари', 'products'],
       ['subscriptions', 'Підписки', 'payments'],
@@ -72,6 +74,7 @@ export const projectNav = [
   ],
   [
     'Користувачі',
+    'team',
     [
       ['users', 'Користувачі проєкту', 'team'],
       ['licenses', 'Ліцензії', 'key'],
@@ -81,6 +84,7 @@ export const projectNav = [
   ],
   [
     'Backend',
+    'code',
     [
       ['backend', 'Огляд Backend', 'code'],
       ['auth', 'Автентифікація', 'shield'],
@@ -94,6 +98,7 @@ export const projectNav = [
   ],
   [
     'Аналітика',
+    'chart',
     [
       ['analytics', 'Загальна аналітика', 'chart'],
       ['analytics/sales', 'Продажі', 'chart'],
@@ -103,6 +108,7 @@ export const projectNav = [
   ],
   [
     'Налаштування',
+    'settings',
     [
       ['payments', 'Платіжні інтеграції', 'payments'],
       ['team', 'Команда проєкту', 'team'],

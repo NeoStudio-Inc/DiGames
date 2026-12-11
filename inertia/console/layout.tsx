@@ -20,7 +20,17 @@ import {
   Typography,
 } from 'antd'
 import ukUA from 'antd/locale/uk_UA'
-import { BookOpen, ExternalLink, Layers3, LogOut, Menu, Moon, Search, Sun } from 'lucide-react'
+import {
+  BookOpen,
+  ExternalLink,
+  Layers3,
+  LogOut,
+  Menu,
+  Moon,
+  Search,
+  Shield,
+  Sun,
+} from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { root } from './model'
 import { inProgress } from './project_types'
@@ -92,6 +102,10 @@ function ConsoleFrame({
   const [searching, setSearching] = useState(false)
   const [search, setSearch] = useState('')
   const available = leaves(menu)
+  // ProLayout renders top-level icons but omits icons inside expandable submenus.
+  const submenuPaths = new Set(
+    menu.flatMap((item) => ('children' in item ? item.children.map(({ path }) => path) : []))
+  )
   const unavailablePaths = new Set(
     available.filter((item) => item.unavailable).map((item) => item.path)
   )
@@ -191,7 +205,14 @@ function ConsoleFrame({
                 closeMobile()
               }}
             >
-              {node}
+              {submenuPaths.has(item.path) && item.icon ? (
+                <div className="dc-submenu-label">
+                  {item.icon}
+                  {node}
+                </div>
+              ) : (
+                node
+              )}
             </Link>
           ) : (
             node
@@ -259,6 +280,7 @@ function ConsoleFrame({
                       {
                         key: 'moderation',
                         label: <Link href="/moderation/projects">Консоль модерації</Link>,
+                        icon: <Shield size={15} aria-hidden />,
                       },
                     ]
                   : []),

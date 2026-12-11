@@ -72,6 +72,12 @@ export function graphiteTheme(dark: boolean, colors = graphiteColors(dark)): The
       fontFamily: 'Inter, system-ui, sans-serif',
     },
     components: {
+      ...(!dark && {
+        Alert: {
+          colorInfoBg: colors.selection,
+          colorInfoBorder: colors.border,
+        },
+      }),
       Button: {
         colorPrimary: colors.solid,
         colorPrimaryHover: colors.solidHover,
