@@ -48,17 +48,60 @@ owns_listener() {
   [[ "$pid" =~ ^[1-9][0-9]*$ && "$listeners" == *"pid=$pid,"* ]]
 }
 
-had_process=0
-pid=''
-if pm2 describe "$app_name" >/dev/null 2>&1; then
-  had_process=1
-  pid=$(pm2 pid "$app_name")
-fi
 listeners=$(port_listeners)
-if [[ -n "$listeners" ]] && ! owns_listener "$pid" "$listeners"; then
-  printf '%s\n' "$listeners" >&2
-  fail "Port $port is in use by a process other than PM2 app $app_name"
+entrypoint="$live_build/bin/server.js"
+if ! pm2_id=$(pm2 jlist | node --input-type=commonjs -e '
+  const fs = require("node:fs")
+  const path = require("node:path")
+  const [entrypoint, listeners, defaultName] = process.argv.slice(1)
+  const output = fs.readFileSync(0, "utf8")
+  // PM2 may print daemon startup messages before the JSON.
+  const jsonStart = output.search(/^\s*\[(?=\s*(?:\{|\]))/m)
+  const apps = JSON.parse(jsonStart < 0 ? "null" : output.slice(jsonStart))
+  if (!Array.isArray(apps)) {
+    console.error("Could not read the PM2 process list")
+    process.exit(1)
+  }
+  const isProject = (app) => path.resolve(app.pm2_env.pm_exec_path || "") === path.resolve(entrypoint)
+  const id = (app) => app.pm_id
+  if (listeners) {
+    const owners = apps.filter((app) => app.pid > 0 && listeners.includes("pid=" + app.pid + ","))
+    if (owners.length === 1 && isProject(owners[0])) {
+      console.log(id(owners[0]))
+    } else {
+      console.error("Listener must be a single PM2 process for " + entrypoint)
+      for (const app of owners) {
+        console.error(app.name + " (PM2 ID " + id(app) + "): " + app.pm2_env.pm_exec_path)
+      }
+      process.exitCode = 1
+    }
+  } else {
+    const candidates = apps.filter(isProject)
+    if (candidates.length === 1) {
+      console.log(id(candidates[0]))
+    } else if (candidates.length > 1 || apps.some((app) => app.name === defaultName)) {
+      console.error("Cannot select an unambiguous PM2 process for " + entrypoint)
+      process.exitCode = 1
+    }
+  }
+' -- "$entrypoint" "$listeners" "$app_name"); then
+  [[ -z "$listeners" ]] || printf '%s\n' "$listeners" >&2
+  fail "Cannot identify the PM2 process to deploy on port $port"
 fi
+pm2_target="${pm2_id:-$app_name}"
+
+pm2_pid() {
+  if [[ -z "$pm2_id" ]]; then
+    pm2 pid "$pm2_target"
+    return
+  fi
+  pm2 jlist | node --input-type=commonjs -e '
+    const apps = JSON.parse(require("node:fs").readFileSync(0, "utf8"))
+    const processId = process.argv[1]
+    const app = apps.find((entry) => String(entry.pm_id) === processId)
+    if (app) console.log(app.pid)
+  ' -- "$pm2_id"
+}
 
 git pull --ff-only origin main
 
@@ -69,7 +112,7 @@ started=0
 cleanup() {
   local status=$?
   if (( status != 0 )); then
-    if (( started && ! had_process )); then
+    if (( started )) && [[ -z "$pm2_id" ]]; then
       pm2 delete "$app_name" || true
     fi
     if (( swapped )); then
@@ -80,8 +123,8 @@ cleanup() {
         printf 'Previous build retained at %s\n' "$stage/previous-build" >&2
         return 1
       fi
-      if (( started && had_process )); then
-        pm2 restart "$app_name" || true
+      if (( started )) && [[ -n "$pm2_id" ]]; then
+        pm2 restart "$pm2_target" || true
       fi
     fi
   fi
@@ -111,23 +154,24 @@ fi
 mv -- "$stage/source/build" "$live_build"
 swapped=1
 started=1
-if (( had_process )); then
-  pm2 restart "$app_name"
+if [[ -n "$pm2_id" ]]; then
+  printf 'Restarting PM2 process %s for %s\n' "$pm2_id" "$entrypoint"
+  pm2 restart "$pm2_target"
 else
-  pm2 start "$live_build/bin/server.js" --name "$app_name" --cwd "$live_build"
+  pm2 start "$entrypoint" --name "$app_name" --cwd "$live_build"
 fi
 healthy=0
 for attempt in {1..10}; do
-  pid=$(pm2 pid "$app_name")
+  pid=$(pm2_pid)
   listeners=$(port_listeners)
   if owns_listener "$pid" "$listeners" &&
     curl --fail --silent --noproxy '*' --max-time 3 --output /dev/null "http://127.0.0.1:$port/" &&
-    owns_listener "$pid" "$(port_listeners)" && [[ "$(pm2 pid "$app_name")" == "$pid" ]]; then
+    owns_listener "$pid" "$(port_listeners)" && [[ "$(pm2_pid)" == "$pid" ]]; then
     healthy=1
     break
   fi
   sleep 1
 done
-(( healthy )) || fail "PM2 app $app_name did not serve HTTP on port $port"
+(( healthy )) || fail "PM2 process $pm2_target did not serve HTTP on port $port"
 pm2 save
 printf 'Deployed %s\n' "$(git rev-parse --short HEAD)"
