@@ -54,6 +54,37 @@ export type ModerationReview = Review & {
   publishedSlug: string | null
 }
 
+export type UserReviewStatus = 'approved' | 'pending' | 'rejected'
+
+export type UserReview = {
+  id: number
+  rating: number
+  body: string
+  status: UserReviewStatus
+  reply: string | null
+  repliedAt: string | null
+  authorName: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export type UserReviewForDeveloper = UserReview & {
+  authorEmail: string
+}
+
+export type ModerationUserReview = {
+  id: number
+  projectId: number
+  projectName: string | null
+  rating: number
+  body: string
+  status: UserReviewStatus
+  reply: string | null
+  authorName: string | null
+  authorEmail: string
+  createdAt: string
+}
+
 export const statusLabels = {
   draft: 'Чернетка',
   pending: 'На модерації',
@@ -63,6 +94,12 @@ export const statusLabels = {
   approved: 'Схвалено',
   withdrawn: 'Відкликано',
 } as const
+
+export const reviewStatusLabels: Record<UserReviewStatus, string> = {
+  approved: 'Схвалено',
+  pending: 'На перевірці',
+  rejected: 'Відхилено',
+}
 
 export const kindLabels = { game: 'Гра', app: 'Застосунок' }
 export const inProgress = 'В розробці'

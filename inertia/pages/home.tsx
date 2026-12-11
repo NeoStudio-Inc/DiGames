@@ -28,6 +28,10 @@ type Props = {
   search: string
   page: number
   lastPage: number
+  reviews: import('~/console/project_types').UserReview[]
+  myReview: import('~/console/project_types').UserReview | null
+  avgRating: number | null
+  totalReviews: number
 }
 const nav = [
   ['Головна', '/'],
@@ -167,7 +171,7 @@ function Cards({ projects, compact = false }: { projects: PublicProject[]; compa
   )
 }
 
-export default function Home({ projects, selected, search, page, lastPage }: Props) {
+export default function Home({ projects, selected, search, page, lastPage, reviews, myReview, avgRating, totalReviews }: Props) {
   const { url, props } = usePage()
   const path = url.split('?')[0]
   const catalogPath = path === '/games' || path === '/apps' ? path : '/catalog'
@@ -350,6 +354,11 @@ export default function Home({ projects, selected, search, page, lastPage }: Pro
             <ProjectDetail
               key={selected.slug}
               project={selected}
+              reviews={reviews}
+              myReview={myReview}
+              avgRating={avgRating}
+              totalReviews={totalReviews}
+              loggedIn={!!user}
               onFavorite={() => setNotice(true)}
             />
           </div>

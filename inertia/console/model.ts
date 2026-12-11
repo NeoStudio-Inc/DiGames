@@ -54,6 +54,7 @@ export const projectNav = [
       ['', 'Огляд', 'overview'],
       ['store', 'Інформація про проєкт', 'projects'],
       ['media', 'Медіа', 'publish'],
+      ['reviews', 'Відгуки', 'reviews'],
       ['publication', 'Публікація', 'publish'],
       ['versions', 'Версії та оновлення', 'versions'],
     ],

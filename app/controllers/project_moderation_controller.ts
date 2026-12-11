@@ -2,6 +2,7 @@ import type { HttpContext } from '@adonisjs/core/http'
 import db from '@adonisjs/lucid/services/db'
 import { DateTime } from 'luxon'
 import ProjectReview, { reviewStatuses } from '#models/project_review'
+import UserReview from '#models/user_review'
 import { moderateProjectValidator, projectMessages } from '#validators/project'
 
 export default class ProjectModerationController {
@@ -40,6 +41,12 @@ export default class ProjectModerationController {
       .where('status', 'pending')
       .count('* as total')
       .firstOrFail()
+    const pendingUserReviews = await UserReview.query()
+      .where('status', 'pending')
+      .preload('author')
+      .preload('project')
+      .orderBy('createdAt', 'asc')
+      .limit(100)
     const selected = params.reviewId
       ? await ProjectReview.query()
           .where('id', params.reviewId)
@@ -68,6 +75,7 @@ export default class ProjectModerationController {
       previous: previous.map((review) => review.forDeveloper()),
       filters: { status, search, projectId: scopedProject },
       pagination: { page: results.currentPage, pageSize: results.perPage, total: results.total },
+      pendingUserReviews: pendingUserReviews.map((r) => r.forModeration()),
     })
   }
 

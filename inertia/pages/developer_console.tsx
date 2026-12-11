@@ -13,10 +13,12 @@ import {
   KeyRound,
   Layers3,
   LayoutDashboard,
+  MessageSquare,
   Monitor,
   Settings,
   Shield,
   ShoppingBag,
+  Star,
   Tag,
   Upload,
   Users,
@@ -35,7 +37,8 @@ import {
   projectHref,
   type ProjectCatalogOptions,
 } from '~/console/project_ui'
-import { inProgress, type Project, type Review } from '~/console/project_types'
+import { ProjectReviews } from '~/console/project_reviews'
+import { inProgress, type Project, type Review, type UserReviewForDeveloper } from '~/console/project_types'
 import { Empty, Heading } from '~/console/ui'
 
 const icons = {
@@ -59,6 +62,8 @@ const icons = {
   database: Database,
   webhook: Webhook,
   chart: ChartNoAxesCombined,
+  reviews: Star,
+  discussions: MessageSquare,
 }
 
 type Props = {
@@ -68,9 +73,10 @@ type Props = {
   reviews: Review[]
   canRepublish: boolean
   canModerate: boolean
+  userReviews: UserReviewForDeveloper[]
 }
 const globalSections = ['', 'projects', 'docs']
-const projectSections = ['', 'store', 'media', 'publication']
+const projectSections = ['', 'store', 'media', 'publication', 'reviews']
 
 export default function DeveloperConsole({
   projects,
@@ -79,6 +85,7 @@ export default function DeveloperConsole({
   reviews,
   canModerate,
   canRepublish,
+  userReviews,
 }: Props) {
   const { url } = usePage()
   const path = url.split('?')[0].replace(/\/$/, '')
@@ -135,6 +142,8 @@ export default function DeveloperConsole({
           />
         )
       if (section === 'media') return <ProjectMedia project={project} />
+      if (section === 'reviews')
+        return <ProjectReviews projectId={project.id} reviews={userReviews} />
       if (section === 'publication')
         return (
           <ProjectPublication

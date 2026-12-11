@@ -1,20 +1,46 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import Project from '#models/project'
+import UserReview from '#models/user_review'
 
 export default class StorefrontController {
-  async index({ inertia, request, params }: HttpContext) {
+  async index({ auth, inertia, request, params }: HttpContext) {
     const section = request.url().split('/')[1]
     const search = String(request.input('q', '')).trim().slice(0, 120)
     const page = Math.max(1, Math.min(10000, Math.trunc(Number(request.input('page', 1))) || 1))
     const query = Project.query().whereNotNull('publishedAt')
     if (params.project) {
       const project = await query.where('publishedSlug', params.project).firstOrFail()
+      const reviews = await UserReview.query()
+        .where('projectId', project.id)
+        .where('status', 'approved')
+        .preload('author')
+        .orderBy('createdAt', 'desc')
+        .limit(50)
+      const myReview = auth.user
+        ? await UserReview.query()
+            .where('projectId', project.id)
+            .where('userId', auth.user.id)
+            .preload('author')
+            .first()
+        : null
+      const allRatings = [
+        ...reviews.map((r) => r.rating),
+        ...(myReview && myReview.status !== 'approved' ? [myReview.rating] : []),
+      ]
+      const avgRating =
+        allRatings.length
+          ? Math.round((allRatings.reduce((a, b) => a + b, 0) / allRatings.length) * 10) / 10
+          : null
       return inertia.render('home', {
         projects: [],
         selected: project.forStorefront(),
         search: '',
         page: 1,
         lastPage: 1,
+        reviews: reviews.map((r) => r.forStorefront()),
+        myReview: myReview ? myReview.forStorefront() : null,
+        avgRating,
+        totalReviews: allRatings.length,
       })
     }
     if (section === 'games' || section === 'apps')
@@ -34,6 +60,10 @@ export default class StorefrontController {
       search,
       page: results.currentPage,
       lastPage: results.lastPage,
+      reviews: [],
+      myReview: null,
+      avgRating: null,
+      totalReviews: 0,
     })
   }
 }

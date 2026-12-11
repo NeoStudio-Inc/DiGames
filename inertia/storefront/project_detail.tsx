@@ -9,13 +9,16 @@ import {
   MessageCircle,
   Monitor,
   Newspaper,
+  Star,
 } from 'lucide-react'
 import { useState } from 'react'
-import { inProgress, kindLabels, type PublicProject } from '~/console/project_types'
+import { inProgress, kindLabels, type PublicProject, type UserReview } from '~/console/project_types'
+import { ReviewsTab } from './reviews'
 
 const tabs = [
   { id: 'overview', label: 'Огляд', icon: Info },
   { id: 'media', label: 'Медіа', icon: Images },
+  { id: 'reviews', label: 'Відгуки', icon: Star },
   { id: 'downloads', label: 'Завантаження', icon: Download },
   { id: 'news', label: 'Новини', icon: Newspaper },
   { id: 'discussions', label: 'Обговорення', icon: MessageCircle },
@@ -23,9 +26,19 @@ const tabs = [
 
 export function ProjectDetail({
   project,
+  reviews,
+  myReview,
+  avgRating,
+  totalReviews,
+  loggedIn,
   onFavorite,
 }: {
   project: PublicProject
+  reviews: UserReview[]
+  myReview: UserReview | null
+  avgRating: number | null
+  totalReviews: number
+  loggedIn: boolean
   onFavorite: () => void
 }) {
   const [activeTab, setActiveTab] = useState(0)
@@ -147,8 +160,7 @@ export function ProjectDetail({
           hidden={index !== activeTab}
         >
           {index === activeTab &&
-            (id === 'overview' ? (
-              <div className="sf-project-overview">
+            (id === 'overview' ? (              <div className="sf-project-overview">
                 <section>
                   <h2>Про проєкт</h2>
                   <p className="sf-real-description">
@@ -169,8 +181,7 @@ export function ProjectDetail({
                   </aside>
                 )}
               </div>
-            ) : id === 'media' ? (
-              <>
+            ) : id === 'media' ? (              <>
                 <h2>Медіа</h2>
                 {metadata.trailerUrl &&
                   (localTrailer ? (
@@ -210,6 +221,15 @@ export function ProjectDetail({
                   <p>Трейлер і скриншоти ще не додано.</p>
                 )}
               </>
+            ) : id === 'reviews' ? (
+              <ReviewsTab
+                slug={project.slug}
+                reviews={reviews}
+                myReview={myReview}
+                avgRating={avgRating}
+                totalReviews={totalReviews}
+                loggedIn={loggedIn}
+              />
             ) : (
               <div className="sf-project-placeholder">
                 <LockKeyhole size={20} aria-hidden />

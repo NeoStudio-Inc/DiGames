@@ -11,6 +11,7 @@ import Project, {
   type ProjectSnapshot,
 } from '#models/project'
 import ProjectReview from '#models/project_review'
+import UserReview from '#models/user_review'
 import { cleanupSupersededProjectMedia } from '#services/project_media'
 import {
   createProjectValidator,
@@ -96,6 +97,12 @@ export default class ProjectsController {
     const reviews = project
       ? await ProjectReview.query().where('projectId', project.id).orderBy('id', 'desc')
       : []
+    const userReviews = project
+      ? await UserReview.query()
+          .where('projectId', project.id)
+          .preload('author')
+          .orderBy('createdAt', 'desc')
+      : []
     return inertia.render('developer_console', {
       projects: projects.map((item) => item.forDeveloper()),
       project: project?.forDeveloper() ?? null,
@@ -105,6 +112,7 @@ export default class ProjectsController {
       reviews: reviews.map((review) => review.forDeveloper()),
       canRepublish: !!project && canRepublish(project, reviews),
       canModerate: owner.isModerator,
+      userReviews: userReviews.map((r) => r.forDeveloper()),
     })
   }
 

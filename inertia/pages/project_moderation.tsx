@@ -29,6 +29,8 @@ import {
 import { ProjectBadge } from '~/console/project_ui'
 import { ReviewMedia } from '~/console/project_media'
 import { Heading } from '~/console/ui'
+import { Star } from 'lucide-react'
+import { type ModerationUserReview } from '~/console/project_types'
 
 const route = '/moderation/projects'
 const historyRoute = route + '/history'
@@ -42,6 +44,7 @@ type Props = {
   previous: Review[]
   filters: { status: Filter; search: string; projectId: number | null }
   pagination: { page: number; pageSize: number; total: number }
+  pendingUserReviews: ModerationUserReview[]
 }
 
 function ReviewDetail({
@@ -283,6 +286,7 @@ export default function ProjectModeration({
   previous,
   filters,
   pagination,
+  pendingUserReviews,
 }: Props) {
   const [search, setSearch] = useState(filters.search)
   const sectionRoute = history ? historyRoute : route
@@ -428,6 +432,97 @@ export default function ProjectModeration({
               ]}
             />
           </Card>
+          {!history && pendingUserReviews.length > 0 && (
+            <>
+              <Heading title="Відгуки на перевірку" subtitle={`Очікують рішення: ${pendingUserReviews.length}`} />
+              <Card>
+                <Table<ModerationUserReview>
+                  rowKey="id"
+                  dataSource={pendingUserReviews}
+                  scroll={{ x: 760 }}
+                  pagination={{ pageSize: 20, hideOnSinglePage: true }}
+                  locale={{ emptyText: 'Відгуків немає' }}
+                  columns={[
+                    {
+                      title: 'Проєкт',
+                      dataIndex: 'projectName',
+                      render: (v: string | null) => v || '—',
+                    },
+                    {
+                      title: 'Оцінка',
+                      render: (_: unknown, r: ModerationUserReview) => (
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                          <Star size={13} fill="#f59e0b" color="#f59e0b" />
+                          {r.rating}/10
+                        </span>
+                      ),
+                    },
+                    {
+                      title: 'Автор',
+                      render: (_: unknown, r: ModerationUserReview) => (
+                        <div>
+                          <div>{r.authorName || '—'}</div>
+                          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                            {r.authorEmail}
+                          </Typography.Text>
+                        </div>
+                      ),
+                    },
+                    {
+                      title: 'Текст відгуку',
+                      render: (_: unknown, r: ModerationUserReview) => (
+                        <Typography.Paragraph
+                          ellipsis={{ rows: 2, expandable: true, symbol: 'більше' }}
+                          style={{ maxWidth: 320, margin: 0 }}
+                        >
+                          {r.body}
+                        </Typography.Paragraph>
+                      ),
+                    },
+                    {
+                      title: 'Дата',
+                      render: (_: unknown, r: ModerationUserReview) => timestamp(r.createdAt),
+                    },
+                    {
+                      title: 'Дія',
+                      fixed: 'right' as const,
+                      width: 200,
+                      render: (_: unknown, r: ModerationUserReview) => (
+                        <Space>
+                          <Button
+                            size="small"
+                            type="primary"
+                            onClick={() =>
+                              router.post(
+                                `/moderation/reviews/${r.id}/decision`,
+                                { decision: 'approved' },
+                                { preserveScroll: true }
+                              )
+                            }
+                          >
+                            Схвалити
+                          </Button>
+                          <Button
+                            size="small"
+                            danger
+                            onClick={() =>
+                              router.post(
+                                `/moderation/reviews/${r.id}/decision`,
+                                { decision: 'rejected' },
+                                { preserveScroll: true }
+                              )
+                            }
+                          >
+                            Відхилити
+                          </Button>
+                        </Space>
+                      ),
+                    },
+                  ]}
+                />
+              </Card>
+            </>
+          )}
         </>
       )}
     </ConsoleShell>

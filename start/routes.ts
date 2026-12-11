@@ -15,6 +15,7 @@ const Storefront = () => import('#controllers/storefront_controller')
 const Projects = () => import('#controllers/projects_controller')
 const ProjectModeration = () => import('#controllers/project_moderation_controller')
 const ProjectMedia = () => import('#controllers/project_media_controller')
+const UserReviews = () => import('#controllers/user_reviews_controller')
 
 router.get('/', [Storefront, 'index']).as('home')
 for (const section of [
@@ -100,5 +101,17 @@ router
       .where('id', router.matchers.number())
       .as('project_media.remove')
     router.post('logout', [controllers.Session, 'destroy'])
+
+    router.post('/catalog/:project/reviews', [UserReviews, 'store']).as('reviews.store')
+    router.patch('/catalog/:project/reviews', [UserReviews, 'update']).as('reviews.update')
+    router
+      .post('/developers/console/projects/:id/reviews/:reviewId/reply', [UserReviews, 'reply'])
+      .where('id', router.matchers.number())
+      .where('reviewId', router.matchers.number())
+      .as('reviews.reply')
+    router
+      .post('/moderation/reviews/:reviewId/decision', [UserReviews, 'decide'])
+      .where('reviewId', router.matchers.number())
+      .as('reviews.decide')
   })
   .use(middleware.auth())
