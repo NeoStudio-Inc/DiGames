@@ -4,7 +4,6 @@ import {
   ArrowLeft,
   ArrowRight,
   Bell,
-  ExternalLink,
   Gamepad2,
   Grid2X2,
   Heart,
@@ -16,6 +15,7 @@ import {
 import { useEffect, useRef, useState } from 'react'
 import { inProgress, kindLabels, type PublicProject } from '~/console/project_types'
 import { graphiteColors, graphiteStyle } from '~/components/graphite_theme'
+import { ProjectDetail } from '~/storefront/project_detail'
 import { Brand } from '~/storefront/ui'
 import '../css/developers.css'
 import '../css/storefront.css'
@@ -36,10 +36,34 @@ const nav = [
 ] as const
 const browse = ['/', '/catalog', '/games', '/apps']
 const href = (project: PublicProject) => '/catalog/' + project.slug
-const links = [
-  ['Про платформу', '/developers'],
-  ['Кабінет розробника', '/developers/console'],
-  ['SDK та документація', '/developers#sdk'],
+const footerGroups = [
+  {
+    title: 'Вітрина',
+    links: [
+      ['Каталог', '/catalog'],
+      ['Ігри', '/games'],
+      ['Застосунки', '/apps'],
+      ['Акції', '/sales'],
+      ['Новини', '/news'],
+    ],
+  },
+  {
+    title: 'Гравцям',
+    links: [
+      ['Бібліотека', '/library'],
+      ['Обране', '/favorites'],
+      ['Покупки', '/purchases'],
+      ['Підтримка', '/support'],
+    ],
+  },
+  {
+    title: 'Розробникам',
+    links: [
+      ['Про платформу', '/developers'],
+      ['Кабінет розробника', '/developers/console'],
+      ['SDK та документація', '/developers#sdk'],
+    ],
+  },
 ] as const
 const accessoryActions = [
   ['Обране', Heart],
@@ -280,102 +304,11 @@ export default function Home({ projects, selected, search, page, lastPage }: Pro
             <Link className="sf-more" href="/catalog">
               <ArrowLeft size={16} /> До каталогу
             </Link>
-            <article className="sf-project-page">
-              <section className="sf-project-hero">
-                <div className="sf-project-intro">
-                  <span className="dg-badge">
-                    {kindLabels[selected.kind]} · {selected.metadata.category}
-                  </span>
-                  <div className="sf-project-identity">
-                    {selected.metadata.iconUrl && (
-                      <img
-                        src={selected.metadata.iconUrl}
-                        alt=""
-                        onError={(event) => {
-                          event.currentTarget.hidden = true
-                        }}
-                      />
-                    )}
-                    <h1>{selected.name}</h1>
-                  </div>
-                  <p>{selected.metadata.studio}</p>
-                  <p className="sf-project-summary">{selected.metadata.summary}</p>
-                  <div className="sf-quick">
-                    {selected.metadata.website && (
-                      <a href={selected.metadata.website} target="_blank" rel="noreferrer">
-                        Сайт проєкту <ExternalLink size={15} />
-                      </a>
-                    )}
-                    {selected.metadata.trailerUrl &&
-                      !selected.metadata.trailerUrl.startsWith('/project-media/') && (
-                        <a href={selected.metadata.trailerUrl} target="_blank" rel="noreferrer">
-                          Трейлер <ExternalLink size={15} />
-                        </a>
-                      )}
-                    <button type="button" onClick={() => setNotice(true)}>
-                      <Heart size={15} /> До обраного
-                    </button>
-                  </div>
-                </div>
-                {(selected.metadata.bannerUrl || selected.metadata.coverUrl) && (
-                  <ProjectCover project={selected} featured />
-                )}
-              </section>
-              <div className="sf-project-details">
-                <section className="sf-project-panel">
-                  <h2>Про проєкт</h2>{' '}
-                  <p className="sf-real-description">{selected.metadata.description}</p>
-                </section>
-                <section className="sf-project-panel">
-                  <h2>Відомості</h2>{' '}
-                  <dl className="sf-real-specs">
-                    {[
-                      ['Жанри', selected.metadata.genres.join(', ')],
-                      ['Платформи', selected.metadata.platforms.join(', ')],
-                      ['Мови', selected.metadata.languages.join(', ')],
-                      ['Віковий рейтинг', selected.metadata.ageRating],
-                    ]
-                      .filter(([, value]) => value)
-                      .map(([label, value]) => (
-                        <div key={label}>
-                          <dt>{label}</dt>
-                          <dd>{value}</dd>
-                        </div>
-                      ))}
-                  </dl>
-                </section>
-              </div>
-              {(selected.metadata.trailerUrl?.startsWith('/project-media/') ||
-                selected.metadata.screenshotUrls.length > 0) && (
-                <section className="sf-project-panel sf-project-media">
-                  <h2>Медіа</h2>
-                  {selected.metadata.trailerUrl?.startsWith('/project-media/') && (
-                    <video
-                      className="sf-project-trailer"
-                      src={selected.metadata.trailerUrl}
-                      controls
-                      playsInline
-                      preload="metadata"
-                      aria-label="Трейлер проєкту"
-                    />
-                  )}
-                  {selected.metadata.screenshotUrls.length > 0 && (
-                    <div className="sf-real-gallery">
-                      {selected.metadata.screenshotUrls.map((src, index) => (
-                        <a key={src} href={src} target="_blank" rel="noreferrer">
-                          <img
-                            src={src}
-                            alt={'Скриншот ' + (index + 1)}
-                            referrerPolicy="no-referrer"
-                            loading="lazy"
-                          />
-                        </a>
-                      ))}
-                    </div>
-                  )}
-                </section>
-              )}
-            </article>
+            <ProjectDetail
+              key={selected.slug}
+              project={selected}
+              onFavorite={() => setNotice(true)}
+            />
           </div>
         ) : browse.includes(path) ? (
           <section className="dg-wrap sf-content sf-real-section">
@@ -443,14 +376,27 @@ export default function Home({ projects, selected, search, page, lastPage }: Pro
       </main>
       <footer className="sf-footer">
         <div className="dg-wrap sf-footer-inner">
-          <Brand />
-          <nav className="sf-footer-links" aria-label="Розробникам">
-            {links.map(([label, target]) => (
-              <Link key={target} href={target}>
-                {label}
-              </Link>
+          <div className="sf-footer-brand">
+            <Brand />
+            <p>Ігри й застосунки від незалежних розробників.</p>
+          </div>
+          <nav className="sf-footer-nav" aria-label="Посилання в підвалі">
+            {footerGroups.map(({ title, links }) => (
+              <div className="sf-footer-group" key={title}>
+                <h2>{title}</h2>
+                <ul>
+                  {links.map(([label, target]) => (
+                    <li key={target}>
+                      <Link href={target}>{label}</Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             ))}
           </nav>
+        </div>
+        <div className="dg-wrap sf-footer-meta">
+          <small>© Дігеймс</small>
         </div>
       </footer>
       <nav className="dg-bottom-nav sf-bottom" aria-label="Мобільна навігація">
