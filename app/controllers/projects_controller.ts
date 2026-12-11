@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import type { HttpContext } from '@adonisjs/core/http'
 import db from '@adonisjs/lucid/services/db'
+import { ValidationError } from '@vinejs/vine'
 import { DateTime } from 'luxon'
 import Project, {
   editableProjectStatuses,
@@ -20,6 +21,7 @@ import {
   createProjectValidator,
   projectMessages,
   transitionProjectValidator,
+  updateProjectPricingValidator,
   updateProjectValidator,
   validateProjectCatalog,
 } from '#validators/project'
@@ -135,10 +137,20 @@ export default class ProjectsController {
   async store({ auth, request, response, session }: HttpContext) {
     const owner = auth.getUserOrFail()
     const input = await request.validateUsing(createProjectValidator, { messagesProvider })
+    if (input.distribution === 'paid' && (!input.priceUah || input.priceUah < 1)) {
+      throw new ValidationError([
+        {
+          field: 'priceUah',
+          rule: 'required',
+          message: 'Для платного проєкту вкажіть ціну в гривнях (від 1 грн).',
+        },
+      ])
+    }
     try {
       const project = await Project.create({
         ...projectData({
-          ...input,
+          name: input.name,
+          kind: input.kind,
           slug: 'project-' + randomUUID(),
           summary: '',
           description: '',
@@ -146,6 +158,10 @@ export default class ProjectsController {
           category: '',
         }),
         ownerId: owner.id,
+        distribution: input.distribution,
+        priceUah: input.distribution === 'paid' ? input.priceUah! : 0,
+        discountPercent: 0,
+        discountEndsAt: null,
         status: 'draft',
         version: 1,
       })
@@ -156,6 +172,42 @@ export default class ProjectsController {
       session.flash('error', 'Цю адресу вже зайнято. Виберіть іншу.')
       return response.redirect().back()
     }
+  }
+
+  async updatePricing({ auth, params, request, response, session }: HttpContext) {
+    const owner = auth.getUserOrFail()
+    const project = await Project.query()
+      .where('id', params.id)
+      .where('ownerId', owner.id)
+      .firstOrFail()
+    if (project.distribution !== 'paid') {
+      session.flash('error', 'Ціну та знижки можна налаштовувати лише для платних проєктів.')
+      return response.redirect().toPath(`${projectsPath}/${project.id}/store`)
+    }
+    const input = await request.validateUsing(updateProjectPricingValidator, { messagesProvider })
+    let discountEndsAt: DateTime | null = null
+    if (input.discountPercent > 0 && input.discountEndsAt) {
+      const raw = input.discountEndsAt.trim()
+      const parsed = /^\d{4}-\d{2}-\d{2}$/.test(raw)
+        ? DateTime.fromISO(raw, { zone: 'utc' }).endOf('day')
+        : DateTime.fromISO(raw, { zone: 'utc' })
+      if (!parsed.isValid || parsed <= DateTime.utc()) {
+        throw new ValidationError([
+          {
+            field: 'discountEndsAt',
+            rule: 'future',
+            message: 'Дата завершення знижки має бути в майбутньому.',
+          },
+        ])
+      }
+      discountEndsAt = parsed
+    }
+    project.priceUah = input.priceUah
+    project.discountPercent = input.discountPercent
+    project.discountEndsAt = input.discountPercent > 0 ? discountEndsAt : null
+    await project.save()
+    session.flash('success', 'Ціну та знижку збережено.')
+    return response.redirect().toPath(`${projectsPath}/${project.id}/store`)
   }
 
   async update({ auth, params, request, response, session }: HttpContext) {

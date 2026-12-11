@@ -65,6 +65,7 @@
 }
 .sf-personal-form input:not([type='checkbox']),
 .sf-personal-form textarea,
+.sf-report-menu input[type='number'],
 .sf-report-menu select,
 .sf-report-menu textarea {
   width: 100%;
@@ -87,6 +88,38 @@
 }
 .sf-personal-form button {
   justify-self: start;
+}
+.sf-balance-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.sf-balance-label {
+  margin: 0 0 4px;
+  opacity: 0.75;
+}
+.sf-balance-amount {
+  margin: 0;
+  font-size: clamp(26px, 4vw, 36px);
+  font-weight: 700;
+}
+.sf-balance-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sf-tx-right {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+}
+.sf-tx-amount[data-positive='true'] {
+  color: #34d399;
+}
+.sf-tx-amount[data-positive='false'] {
+  color: #f87171;
 }
 .sf-profile-avatar {
   flex: none;

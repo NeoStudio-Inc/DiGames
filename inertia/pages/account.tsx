@@ -1,8 +1,9 @@
 import { Link } from '@adonisjs/inertia/react'
 import { Head, useForm, usePage, usePoll } from '@inertiajs/react'
-import { BookOpen, MessageCircle, Settings, UserRound } from 'lucide-react'
-import { useState } from 'react'
+import { BookOpen, MessageCircle, Plus, Settings, UserRound, Wallet, X } from 'lucide-react'
+import { useRef, useState } from 'react'
 import { graphiteColors, graphiteStyle } from '~/components/graphite_theme'
+import { hryvnia } from '~/console/model'
 import { Brand } from '~/storefront/ui'
 import { ReportAction } from '~/storefront/report_action'
 import '../css/developers.css'
@@ -19,6 +20,15 @@ type LibraryEntry = {
   hidden: boolean
   status: string
 }
+type BalanceTransaction = {
+  id: number
+  type: 'topup' | 'purchase' | 'refund'
+  amountUah: number
+  balanceAfter: number
+  description: string
+  projectSlug: string | null
+  createdAt: string
+}
 type Message = { id: number; own: boolean; body: string | null; createdAt: string }
 type Peer = { id: number; name: string }
 type Props =
@@ -31,6 +41,7 @@ type Props =
     }
   | { view: 'settings'; profile: Profile; privacy: Privacy; email: string }
   | { view: 'library'; library: LibraryEntry[] }
+  | { view: 'balance'; balanceUah: number; transactions: BalanceTransaction[] }
   | {
       view: 'messages'
       threads: Peer[]
@@ -43,15 +54,146 @@ type Props =
 const date = new Intl.DateTimeFormat('uk-UA', { dateStyle: 'short', timeStyle: 'short' })
 const tabs = [
   { view: 'settings', href: '/profile', label: 'Налаштування профілю', Icon: Settings },
+  { view: 'balance', href: '/balance', label: 'Баланс та історія', Icon: Wallet },
   { view: 'library', href: '/library', label: 'Бібліотека', Icon: BookOpen },
   { view: 'messages', href: '/messages', label: 'Повідомлення', Icon: MessageCircle },
 ] as const
+
+const topUpPresets = [100, 250, 500, 1000] as const
 
 function Avatar({ profile }: { profile: Profile }) {
   return (
     <span className="sf-profile-avatar">
       {profile.avatar ? <img src={profile.avatar} alt="" /> : <UserRound size={32} aria-hidden />}
     </span>
+  )
+}
+
+function BalanceView({ balanceUah, transactions }: Extract<Props, { view: 'balance' }>) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const form = useForm({ amountUah: '250' })
+
+  function openModal() {
+    form.clearErrors()
+    dialog.current?.showModal()
+  }
+
+  function closeModal() {
+    dialog.current?.close()
+  }
+
+  return (
+    <>
+      <section className="sf-personal-panel sf-balance-card">
+        <div>
+          <p className="sf-balance-label">Поточний баланс акаунта</p>
+          <p className="sf-balance-amount">{hryvnia(balanceUah)}</p>
+        </div>
+        <button className="dg-button dg-primary" type="button" onClick={openModal}>
+          <Plus size={16} aria-hidden /> Поповнити баланс
+        </button>
+      </section>
+
+      <dialog ref={dialog} className="sf-report-menu" aria-labelledby="balance-topup-title">
+        <div className="sf-report-title">
+          <h2 id="balance-topup-title">Поповнення балансу</h2>
+          <button
+            className="sf-report-trigger"
+            type="button"
+            aria-label="Закрити"
+            onClick={closeModal}
+          >
+            <X size={18} />
+          </button>
+        </div>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault()
+            form.transform((values) => ({ amountUah: Number(values.amountUah) }))
+            form.post('/balance/topup', {
+              preserveScroll: true,
+              onSuccess: () => {
+                closeModal()
+                form.reset()
+              },
+            })
+          }}
+        >
+          <p>
+            Демо-режим: реальна оплата не виконується — введена сума миттєво зараховується на баланс
+            акаунта.
+          </p>
+          <div className="sf-balance-presets">
+            {topUpPresets.map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                className="dg-button"
+                onClick={() => form.setData('amountUah', String(preset))}
+              >
+                +{preset} грн
+              </button>
+            ))}
+          </div>
+          <label>
+            Сума поповнення (грн)
+            <input
+              type="number"
+              required
+              min={1}
+              max={100000}
+              step={1}
+              value={form.data.amountUah}
+              onChange={(event) => form.setData('amountUah', event.target.value)}
+            />
+          </label>
+          {form.errors.amountUah && <p role="alert">{form.errors.amountUah}</p>}
+          <div className="sf-personal-tabs">
+            <button className="dg-button dg-primary" type="submit" disabled={form.processing}>
+              Оплатити та зарахувати
+            </button>
+            <button className="dg-button" type="button" onClick={closeModal}>
+              Скасувати
+            </button>
+          </div>
+        </form>
+      </dialog>
+
+      <section className="sf-personal-panel">
+        <h2>Історія операцій</h2>
+        {transactions.length ? (
+          <ul className="sf-library-list sf-tx-list">
+            {transactions.map((tx) => (
+              <li key={tx.id}>
+                <div className="sf-message-meta">
+                  <div>
+                    <strong>
+                      {tx.projectSlug ? (
+                        <Link href={'/catalog/' + tx.projectSlug}>{tx.description}</Link>
+                      ) : (
+                        tx.description
+                      )}
+                    </strong>
+                    <div>
+                      <small>{date.format(new Date(tx.createdAt))}</small>
+                    </div>
+                  </div>
+                  <div className="sf-tx-right">
+                    <strong className="sf-tx-amount" data-positive={tx.amountUah >= 0}>
+                      {tx.amountUah >= 0 ? '+' : ''}
+                      {hryvnia(tx.amountUah)}
+                    </strong>
+                    <small>Залишок: {hryvnia(tx.balanceAfter)}</small>
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p>Операцій за балансом поки немає.</p>
+        )}
+      </section>
+    </>
   )
 }
 
@@ -451,6 +593,7 @@ export default function Account({ account: props }: { account: Props }) {
             <ProfileSettings {...props} />
           </>
         )}
+        {props.view === 'balance' && <BalanceView {...props} />}
         {props.view === 'library' && <Library entries={props.library} own />}
         {props.view === 'messages' && <Messages key={props.peer?.id} {...props} />}
         {props.view === 'public' && (

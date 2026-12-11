@@ -1,8 +1,10 @@
 import type { HttpContext } from '@adonisjs/core/http'
+import { DateTime } from 'luxon'
 import Project from '#models/project'
 import UserReview from '#models/user_review'
 import ProjectRelease from '#models/project_release'
 import ProductLicense from '#models/product_license'
+import { sqlTime } from '#services/license_keys'
 
 export default class StorefrontController {
   async index({ auth, inertia, request, params }: HttpContext) {
@@ -62,6 +64,15 @@ export default class StorefrontController {
     }
     if (section === 'games' || section === 'apps')
       query.where('publishedKind', section === 'games' ? 'game' : 'app')
+    if (section === 'sales') {
+      const nowSql = sqlTime(DateTime.utc())
+      query
+        .where('distribution', 'paid')
+        .where('discountPercent', '>', 0)
+        .where((builder) =>
+          builder.whereNull('discountEndsAt').orWhere('discountEndsAt', '>', nowSql)
+        )
+    }
     if (search) {
       const pattern = `%${search.replace(/[!%_]/g, '!$&')}%`
       query.whereRaw(

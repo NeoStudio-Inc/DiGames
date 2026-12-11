@@ -17,6 +17,7 @@ const ProjectModeration = () => import('#controllers/project_moderation_controll
 const ProjectMedia = () => import('#controllers/project_media_controller')
 const UserReviews = () => import('#controllers/user_reviews_controller')
 const Profiles = () => import('#controllers/profiles_controller')
+const Balance = () => import('#controllers/balance_controller')
 const Messages = () => import('#controllers/messages_controller')
 const Reports = () => import('#controllers/content_reports_controller')
 const Releases = () => import('#controllers/project_releases_controller')
@@ -107,11 +108,14 @@ router
     router.patch('/profile', [Profiles, 'update'])
     router.post('/profile/avatar', [Profiles, 'uploadAvatar'])
     router.delete('/profile/avatar', [Profiles, 'removeAvatar'])
+    router.get('/balance', [Balance, 'index']).as('balance.index')
+    router.post('/balance/topup', [Balance, 'topUp']).as('balance.topup')
     router.get('/library', [Profiles, 'library'])
     router
       .patch('/library/:id', [Profiles, 'libraryVisibility'])
       .where('id', router.matchers.number())
     router.post('/catalog/:project/claim', [Profiles, 'claim'])
+    router.post('/catalog/:project/purchase', [Profiles, 'purchase']).as('storefront.purchase')
     router.get('/messages', [Messages, 'index']).as('messages.index')
     router
       .get('/messages/:id', [Messages, 'index'])
@@ -152,6 +156,10 @@ router
       .patch('/developers/console/projects/:id', [Projects, 'update'])
       .where('id', router.matchers.number())
       .as('developer_console.update')
+    router
+      .patch('/developers/console/projects/:id/pricing', [Projects, 'updatePricing'])
+      .where('id', router.matchers.number())
+      .as('developer_console.pricing')
     router
       .post('/developers/console/projects/:id/publication', [Projects, 'transition'])
       .where('id', router.matchers.number())
