@@ -14,7 +14,7 @@ import {
   Timeline,
   Typography,
 } from 'antd'
-import { ArrowLeft, Check, ClipboardList, ExternalLink, Shield } from 'lucide-react'
+import { ArrowLeft, Check, ClipboardList, ExternalLink, History, Shield } from 'lucide-react'
 import { useState } from 'react'
 import { ActionLink } from '~/console/action_link'
 import { ConsoleShell } from '~/console/layout'
@@ -23,23 +23,38 @@ import {
   kindLabels,
   statusLabels,
   type ModerationReview,
+  type Review,
   type ReviewStatus,
 } from '~/console/project_types'
 import { ProjectBadge } from '~/console/project_ui'
+import { ReviewMedia } from '~/console/project_media'
 import { Heading } from '~/console/ui'
 
 const route = '/moderation/projects'
+const historyRoute = route + '/history'
 type Filter = ReviewStatus | 'all'
 type Decision = 'approved' | 'changes_requested' | 'rejected'
 type Props = {
   reviews: ModerationReview[]
   selected: ModerationReview | null
   pendingCount: number
-  filters: { status: Filter; search: string }
+  history: boolean
+  previous: Review[]
+  filters: { status: Filter; search: string; projectId: number | null }
   pagination: { page: number; pageSize: number; total: number }
 }
 
-function ReviewDetail({ review, back }: { review: ModerationReview; back: string }) {
+function ReviewDetail({
+  review,
+  back,
+  history,
+  previous,
+}: {
+  review: ModerationReview
+  back: string
+  history: boolean
+  previous: Review[]
+}) {
   const { snapshot } = review
   const { metadata } = snapshot
   const form = useForm<{ decision: Decision; reason: string }>({ decision: 'approved', reason: '' })
@@ -53,13 +68,6 @@ function ReviewDetail({ review, back }: { review: ModerationReview; back: string
     form.setData({ decision, reason: '' })
     setOpen(true)
   }
-  const media = [
-    ['Іконка', metadata.iconUrl],
-    ['Обкладинка', metadata.coverUrl],
-    ['Банер', metadata.bannerUrl],
-    ...metadata.screenshotUrls.map((url, index) => ['Скриншот ' + (index + 1), url]),
-    ['Трейлер', metadata.trailerUrl],
-  ].filter((entry) => entry[1])
   return (
     <>
       <Heading
@@ -67,7 +75,7 @@ function ReviewDetail({ review, back }: { review: ModerationReview; back: string
         subtitle={`Заявка №${review.id} · ${kindLabels[snapshot.kind]}`}
       >
         <ActionLink href={back} icon={<ArrowLeft size={16} />}>
-          До черги
+          {history ? 'До історії' : 'До черги'}
         </ActionLink>
         <ProjectBadge status={review.status} />
       </Heading>
@@ -118,23 +126,40 @@ function ReviewDetail({ review, back }: { review: ModerationReview; back: string
               {metadata.description}
             </Typography.Paragraph>
           </Card>
-          {media.length > 0 && (
-            <Card title="Медіаматеріали">
-              <Space wrap>
-                {media.map(([label, href]) => (
-                  <Button
-                    key={label}
-                    href={href!}
-                    target="_blank"
-                    rel="noreferrer"
-                    icon={<ExternalLink size={15} />}
-                  >
-                    {label}
-                  </Button>
+          <ReviewMedia metadata={metadata} />
+          <Card
+            title="Попередні рішення щодо проєкту"
+            extra={
+              <ActionLink href={historyRoute + '?project=' + review.projectId}>
+                Усі рішення
+              </ActionLink>
+            }
+          >
+            {previous.length ? (
+              <Space direction="vertical" style={{ width: '100%' }}>
+                {previous.map((item) => (
+                  <div key={item.id} className="dc-review-history-item">
+                    <div className="dc-actions">
+                      <Link href={historyRoute + '/' + item.id + '?project=' + review.projectId}>
+                        Заявка №{item.id}
+                      </Link>
+                      <ProjectBadge status={item.status} />
+                      <Typography.Text type="secondary">
+                        {timestamp(item.decidedAt ?? '')}
+                      </Typography.Text>
+                    </div>
+                    {item.reason && (
+                      <Typography.Paragraph className="dc-preserve-lines">
+                        {item.reason}
+                      </Typography.Paragraph>
+                    )}
+                  </div>
                 ))}
               </Space>
-            </Card>
-          )}
+            ) : (
+              <Typography.Text type="secondary">Попередніх рішень ще немає.</Typography.Text>
+            )}
+          </Card>
         </div>
         <Card title="Перебіг розгляду">
           <Timeline
@@ -243,69 +268,96 @@ export default function ProjectModeration({
   reviews,
   selected,
   pendingCount,
+  history,
+  previous,
   filters,
   pagination,
 }: Props) {
   const [search, setSearch] = useState(filters.search)
-  const params = new URLSearchParams({ status: filters.status })
+  const sectionRoute = history ? historyRoute : route
+  const params = new URLSearchParams()
+  if (history && filters.status !== 'all') params.set('status', filters.status)
+  if (filters.projectId) params.set('project', String(filters.projectId))
   if (filters.search) params.set('q', filters.search)
   if (pagination.page > 1) params.set('page', String(pagination.page))
-  const back = route + '?' + params.toString()
+  const suffix = params.size ? '?' + params.toString() : ''
+  const back = sectionRoute + suffix
   const query = (status: Filter, q: string, page = 1) => {
-    router.get(route, { status, q: q.trim(), page }, { preserveState: true })
+    router.get(
+      sectionRoute,
+      { status, q: q.trim(), page, ...(filters.projectId ? { project: filters.projectId } : {}) },
+      { preserveState: true }
+    )
   }
   return (
     <ConsoleShell
       title="Модерація проєктів"
       moderation
       menu={[
-        { path: route, name: 'Заявки проєктів', icon: <Shield size={17} /> },
+        { path: route, name: 'Черга модерації', icon: <Shield size={17} /> },
+        { path: historyRoute, name: 'Історія модерації', icon: <History size={17} /> },
         { path: root, name: 'Кабінет розробника', icon: <ClipboardList size={17} /> },
       ]}
       breadcrumbs={[
-        { title: <Link href={back}>Модерація проєктів</Link> },
+        { title: <Link href={back}>{history ? 'Історія модерації' : 'Черга модерації'}</Link> },
         ...(selected ? [{ title: `Заявка №${selected.id}` }] : []),
       ]}
     >
       {selected ? (
-        <ReviewDetail key={`${selected.id}:${selected.status}`} review={selected} back={back} />
+        <ReviewDetail
+          key={`${selected.id}:${selected.status}`}
+          review={selected}
+          back={back}
+          history={history}
+          previous={previous}
+        />
       ) : (
         <>
-          <Heading title="Модерація проєктів" subtitle="Черга заявок і журнал рішень">
-            <ProjectBadge status="pending" />{' '}
-            <Typography.Text strong>{pendingCount}</Typography.Text>
+          <Heading title={history ? 'Історія модерації' : 'Черга модерації'}>
+            {history ? (
+              <ActionLink href={route}>До черги</ActionLink>
+            ) : (
+              <>
+                <Typography.Text type="secondary">
+                  Очікують розгляду: {pendingCount}
+                </Typography.Text>
+                <ActionLink type="primary" href={historyRoute} icon={<History size={16} />}>
+                  Історія модерації
+                </ActionLink>
+              </>
+            )}
           </Heading>
           <Card>
-            <Tabs
-              activeKey={filters.status}
-              onChange={(key) => query(key as Filter, filters.search)}
-              items={(
-                [
-                  'pending',
-                  'changes_requested',
-                  'approved',
-                  'rejected',
-                  'withdrawn',
-                  'all',
-                ] as const
-              ).map((key) => ({
-                key,
-                label: key === 'all' ? 'Усі заявки' : statusLabels[key],
-              }))}
-            />
-            <Input.Search
-              style={{ maxWidth: 360, marginBottom: 16 }}
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              onSearch={(value) => query(filters.status, value)}
-              placeholder="Пошук за назвою або адресою"
-              aria-label="Пошук заявок"
-              allowClear
-            />
+            {history && (
+              <Tabs
+                activeKey={filters.status}
+                onChange={(key) => query(key as Filter, filters.search)}
+                items={(
+                  ['all', 'rejected', 'changes_requested', 'approved', 'withdrawn'] as const
+                ).map((key) => ({
+                  key,
+                  label: key === 'all' ? 'Усі рішення' : statusLabels[key],
+                }))}
+              />
+            )}
+            <Space wrap style={{ marginBottom: 16 }}>
+              <Input.Search
+                style={{ maxWidth: 360 }}
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                onSearch={(value) => query(filters.status, value)}
+                placeholder="Пошук за назвою або адресою"
+                aria-label="Пошук заявок"
+                allowClear
+              />
+              {filters.projectId && (
+                <ActionLink href={sectionRoute}>Скинути фільтр за проєктом</ActionLink>
+              )}
+            </Space>
             <Table<ModerationReview>
               rowKey="id"
               dataSource={reviews}
-              scroll={{ x: 820 }}
+              scroll={{ x: history ? 1050 : 760 }}
               locale={{ emptyText: 'За цими умовами заявок немає' }}
               pagination={{
                 current: pagination.page,
@@ -319,9 +371,7 @@ export default function ProjectModeration({
                   title: 'Заявка',
                   render: (_, row) => (
                     <Space direction="vertical" size={0}>
-                      <Link href={route + '/' + row.id + '?' + params.toString()}>
-                        {row.snapshot.name}
-                      </Link>
+                      <Link href={sectionRoute + '/' + row.id + suffix}>{row.snapshot.name}</Link>
                       <Typography.Text type="secondary">
                         №{row.id} · {kindLabels[row.snapshot.kind]}
                       </Typography.Text>
@@ -330,14 +380,38 @@ export default function ProjectModeration({
                 },
                 { title: 'Відправник', dataIndex: 'owner' },
                 { title: 'Статус', render: (_, row) => <ProjectBadge status={row.status} /> },
-                { title: 'Надіслано', render: (_, row) => timestamp(row.createdAt) },
-                { title: 'Модератор', render: (_, row) => row.reviewer || '—' },
+                {
+                  title: history ? 'Дата рішення' : 'Надіслано',
+                  render: (_, row) => timestamp(history ? (row.decidedAt ?? '') : row.createdAt),
+                },
+                ...(history
+                  ? [
+                      {
+                        title: 'Модератор',
+                        render: (_: unknown, row: ModerationReview) => row.reviewer || '—',
+                      },
+                      {
+                        title: 'Причина / коментар',
+                        render: (_: unknown, row: ModerationReview) =>
+                          row.reason ? (
+                            <Typography.Paragraph
+                              ellipsis={{ rows: 2, tooltip: true }}
+                              style={{ minWidth: 160, maxWidth: 300, margin: 0 }}
+                            >
+                              {row.reason}
+                            </Typography.Paragraph>
+                          ) : (
+                            '—'
+                          ),
+                      },
+                    ]
+                  : []),
                 {
                   title: 'Дія',
+                  fixed: 'right',
+                  width: 130,
                   render: (_, row) => (
-                    <ActionLink href={route + '/' + row.id + '?' + params.toString()}>
-                      Відкрити
-                    </ActionLink>
+                    <ActionLink href={sectionRoute + '/' + row.id + suffix}>Відкрити</ActionLink>
                   ),
                 },
               ]}

@@ -13,6 +13,7 @@ export const projectStatuses = [
 ] as const
 export type ProjectKind = (typeof projectKinds)[number]
 export type ProjectStatus = (typeof projectStatuses)[number]
+export const editableProjectStatuses: ProjectStatus[] = ['draft', 'changes_requested', 'rejected']
 
 export type ProjectMetadata = {
   summary: string
@@ -30,6 +31,16 @@ export type ProjectMetadata = {
   bannerUrl: string | null
   screenshotUrls: string[]
   trailerUrl: string | null
+}
+
+export function projectMediaUrls(metadata: ProjectMetadata) {
+  return [
+    metadata.iconUrl,
+    metadata.coverUrl,
+    metadata.bannerUrl,
+    metadata.trailerUrl,
+    ...metadata.screenshotUrls,
+  ]
 }
 
 export function jsonColumn<T>(value: string | T): T {

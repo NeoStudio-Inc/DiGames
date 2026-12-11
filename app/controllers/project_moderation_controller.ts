@@ -10,24 +10,32 @@ export default class ProjectModerationController {
     if (!user.isModerator) return response.forbidden('Доступ до модерації закрито.')
 
     const search = String(request.input('q', '')).trim().slice(0, 120)
-    const filter = request.input('status', 'pending')
-    const status =
-      reviewStatuses.find((value) => value === filter) ?? (filter === 'all' ? 'all' : 'pending')
+    const historyStatuses = reviewStatuses.filter((status) => status !== 'pending')
+    const requestedStatus = request.input('status')
+    const historyStatus = historyStatuses.find((value) => value === requestedStatus)
+    const history =
+      request.url().startsWith('/moderation/projects/history') ||
+      !!historyStatus ||
+      requestedStatus === 'all'
+    const status = history ? (historyStatus ?? 'all') : 'pending'
+    const projectId = Number(request.input('project'))
+    const scopedProject = Number.isSafeInteger(projectId) && projectId > 0 ? projectId : null
     const page = Math.max(1, Math.min(10000, Math.trunc(Number(request.input('page', 1))) || 1))
     const query = ProjectReview.query()
       .preload('project', (project) => project.preload('owner'))
       .preload('reviewer')
-    if (status !== 'all') query.where('status', status)
+    if (status === 'all') query.whereIn('status', historyStatuses)
+    else query.where('status', status)
+    if (scopedProject) query.where('projectId', scopedProject)
     if (search) {
-      query.whereHas('project', (project) => {
-        project.where((fields) =>
-          fields.whereLike('name', `%${search}%`).orWhereLike('slug', `%${search}%`)
-        )
-      })
+      const pattern = `%${search}%`
+      query.whereRaw(
+        "(LOWER(JSON_EXTRACT(snapshot, '$.name')) LIKE LOWER(?) OR LOWER(JSON_EXTRACT(snapshot, '$.slug')) LIKE LOWER(?))",
+        [pattern, pattern]
+      )
     }
-    const results = await query
-      .orderBy('id', status === 'pending' ? 'asc' : 'desc')
-      .paginate(page, 20)
+    if (history) query.orderBy('decidedAt', 'desc')
+    const results = await query.orderBy('id', history ? 'desc' : 'asc').paginate(page, 20)
     const pending = await ProjectReview.query()
       .where('status', 'pending')
       .count('* as total')
@@ -43,11 +51,22 @@ export default class ProjectModerationController {
       ...review.forModerator(),
       ownProject: review.project.ownerId === user.id,
     })
+    const previous = selected
+      ? await ProjectReview.query()
+          .where('projectId', selected.projectId)
+          .whereNot('id', selected.id)
+          .whereIn('status', historyStatuses)
+          .orderBy('decidedAt', 'desc')
+          .orderBy('id', 'desc')
+          .limit(6)
+      : []
     return inertia.render('project_moderation', {
       reviews: results.all().map(format),
       selected: selected && format(selected),
       pendingCount: Number(pending.$extras.total),
-      filters: { status, search },
+      history,
+      previous: previous.map((review) => review.forDeveloper()),
+      filters: { status, search, projectId: scopedProject },
       pagination: { page: results.currentPage, pageSize: results.perPage, total: results.total },
     })
   }
@@ -98,6 +117,10 @@ export default class ProjectModerationController {
     })
     if (changed) session.flash('success', 'Рішення збережено.')
     else session.flash('error', 'Заявку вже опрацьовано або відкликано.')
-    return response.redirect().toPath(`/moderation/projects/${review.id}`)
+    return response
+      .redirect()
+      .toPath(
+        changed ? `/moderation/projects/history/${review.id}` : `/moderation/projects/${review.id}`
+      )
   }
 }

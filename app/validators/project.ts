@@ -30,11 +30,6 @@ const fields = {
   ageRating: vine.string().trim().maxLength(20).nullable().optional(),
   website: url().nullable().optional(),
   supportEmail: vine.string().trim().email().maxLength(254).nullable().optional(),
-  iconUrl: url().nullable().optional(),
-  coverUrl: url().nullable().optional(),
-  bannerUrl: url().nullable().optional(),
-  screenshotUrls: vine.array(url()).maxLength(8).optional(),
-  trailerUrl: url().nullable().optional(),
 }
 
 export const createProjectValidator = vine.create(fields)

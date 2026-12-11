@@ -53,6 +53,7 @@ export default class ProjectReview extends BaseModel {
   forModerator() {
     return {
       ...this.forDeveloper(),
+      projectId: this.projectId,
       snapshot: this.snapshot,
       owner: this.project.owner.fullName || this.project.owner.email,
       reviewer: this.reviewer ? this.reviewer.fullName || this.reviewer.email : null,

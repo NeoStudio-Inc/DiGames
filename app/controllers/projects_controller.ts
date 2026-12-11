@@ -1,7 +1,7 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import db from '@adonisjs/lucid/services/db'
 import { DateTime } from 'luxon'
-import Project, { type ProjectMetadata, type ProjectStatus } from '#models/project'
+import Project, { editableProjectStatuses, type ProjectMetadata } from '#models/project'
 import ProjectReview from '#models/project_review'
 import {
   createProjectValidator,
@@ -11,20 +11,13 @@ import {
 } from '#validators/project'
 
 const projectsPath = '/developers/console/projects'
-const editable: ProjectStatus[] = ['draft', 'changes_requested', 'rejected']
 const messagesProvider = projectMessages
 type ProjectInput = Awaited<ReturnType<typeof createProjectValidator.validate>>
 
-function projectData({
-  name,
-  slug,
-  kind,
-  summary,
-  description,
-  studio,
-  category,
-  ...input
-}: ProjectInput) {
+function projectData(
+  { name, slug, kind, summary, description, studio, category, ...input }: ProjectInput,
+  existing?: ProjectMetadata
+) {
   const metadata: ProjectMetadata = {
     summary,
     description,
@@ -36,11 +29,11 @@ function projectData({
     ageRating: input.ageRating ?? null,
     website: input.website ?? null,
     supportEmail: input.supportEmail ?? null,
-    iconUrl: input.iconUrl ?? null,
-    coverUrl: input.coverUrl ?? null,
-    bannerUrl: input.bannerUrl ?? null,
-    screenshotUrls: input.screenshotUrls ?? [],
-    trailerUrl: input.trailerUrl ?? null,
+    iconUrl: existing?.iconUrl ?? null,
+    coverUrl: existing?.coverUrl ?? null,
+    bannerUrl: existing?.bannerUrl ?? null,
+    screenshotUrls: existing?.screenshotUrls ?? [],
+    trailerUrl: existing?.trailerUrl ?? null,
   }
   return { name, slug, kind, metadata }
 }
@@ -96,21 +89,23 @@ export default class ProjectsController {
       .where('ownerId', owner.id)
       .firstOrFail()
     const input = await request.validateUsing(updateProjectValidator, { messagesProvider })
-    const data = projectData(input)
+    const data = projectData(input, project.metadata)
     try {
-      const changed = await db
-        .from('projects')
-        .where('id', project.id)
-        .where('version', input.version)
-        .whereIn('status', editable)
-        .update({
-          name: data.name,
-          slug: data.slug,
-          kind: data.kind,
-          metadata: JSON.stringify(data.metadata),
-          version: input.version + 1,
-          updated_at: DateTime.utc().toSQL({ includeOffset: false }),
-        })
+      const changed =
+        input.version === project.version &&
+        (await db
+          .from('projects')
+          .where('id', project.id)
+          .where('version', input.version)
+          .whereIn('status', editableProjectStatuses)
+          .update({
+            name: data.name,
+            slug: data.slug,
+            kind: data.kind,
+            metadata: JSON.stringify(data.metadata),
+            version: input.version + 1,
+            updated_at: DateTime.utc().toSQL({ includeOffset: false }),
+          }))
       if (!changed) {
         session.flash(
           'error',
@@ -133,7 +128,11 @@ export default class ProjectsController {
       .where('ownerId', owner.id)
       .firstOrFail()
     const { version, action } = await request.validateUsing(transitionProjectValidator)
-    const expected = { submit: editable, withdraw: ['pending'], unpublish: ['published'] }
+    const expected = {
+      submit: editableProjectStatuses,
+      withdraw: ['pending'],
+      unpublish: ['published'],
+    }
     const changed =
       version === project.version &&
       (await db.transaction(async (trx) => {

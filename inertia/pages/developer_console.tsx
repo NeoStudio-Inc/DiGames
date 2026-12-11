@@ -25,6 +25,7 @@ import {
 import { ActionLink } from '~/console/action_link'
 import { ConsoleShell, type ConsoleMenu } from '~/console/layout'
 import { globalNav, projectNav, root } from '~/console/model'
+import { ProjectMedia } from '~/console/project_media'
 import {
   ProjectEditor,
   ProjectList,
@@ -65,7 +66,7 @@ type Props = {
   canModerate: boolean
 }
 const globalSections = ['', 'projects', 'docs']
-const projectSections = ['', 'store', 'publication']
+const projectSections = ['', 'store', 'media', 'publication']
 
 export default function DeveloperConsole({ projects, project, reviews, canModerate }: Props) {
   const { url } = usePage()
@@ -115,6 +116,7 @@ export default function DeveloperConsole({ projects, project, reviews, canModera
     if (project) {
       if (!section) return <ProjectSummary project={project} />
       if (section === 'store') return <ProjectEditor key={project.version} project={project} />
+      if (section === 'media') return <ProjectMedia project={project} />
       if (section === 'publication')
         return <ProjectPublication key={project.version} project={project} reviews={reviews} />
     } else {

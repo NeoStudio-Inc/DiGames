@@ -2,7 +2,6 @@ import { Link } from '@adonisjs/inertia/react'
 import { useForm } from '@inertiajs/react'
 import {
   Alert,
-  App,
   Avatar,
   Button,
   Card,
@@ -19,7 +18,7 @@ import { ArrowUpRight, Layers3, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { ActionLink } from './action_link'
 import { root, slugify, timestamp } from './model'
-import { inProgress, kindLabels, statusLabels, type Project, type Review } from './project_types'
+import { kindLabels, statusLabels, type Project, type Review } from './project_types'
 import { Empty, Heading, Confirm } from './ui'
 
 export const projectHref = (id: number, section = '') =>
@@ -128,6 +127,19 @@ export function ProjectList({ projects, overview }: { projects: Project[]; overv
               { title: 'Тип', render: (_, project) => kindLabels[project.kind] },
               { title: 'Статус', render: (_, project) => <ProjectBadge status={project.status} /> },
               { title: 'Оновлено', render: (_, project) => timestamp(project.updatedAt) },
+              {
+                title: 'Дії',
+                width: 132,
+                fixed: 'right',
+                render: (_, project) => (
+                  <ActionLink
+                    href={projectHref(project.id)}
+                    aria-label={'Відкрити ' + project.name}
+                  >
+                    Відкрити
+                  </ActionLink>
+                ),
+              },
             ]}
           />
         </Card>
@@ -140,16 +152,11 @@ const optionalFields = [
   ['ageRating', 'Віковий рейтинг'],
   ['supportEmail', 'Електронна пошта підтримки'],
   ['website', 'Сайт проєкту'],
-  ['iconUrl', 'Посилання на іконку'],
-  ['coverUrl', 'Посилання на обкладинку'],
-  ['bannerUrl', 'Посилання на банер'],
-  ['trailerUrl', 'Посилання на трейлер'],
 ] as const
 const lists = [
   ['genres', 'Жанри'],
   ['platforms', 'Платформи'],
   ['languages', 'Мови'],
-  ['screenshotUrls', 'Посилання на скриншоти'],
 ] as const
 const splitValues = (text: string, separator: RegExp) =>
   Array.from(
@@ -162,7 +169,6 @@ const splitValues = (text: string, separator: RegExp) =>
   )
 
 export function ProjectEditor({ project }: { project?: Project }) {
-  const { message } = App.useApp()
   const metadata = project?.metadata
   const locked = project?.status === 'pending' || project?.status === 'published'
   const form = useForm({
@@ -177,14 +183,9 @@ export function ProjectEditor({ project }: { project?: Project }) {
     genres: metadata?.genres.join(', ') ?? '',
     platforms: metadata?.platforms.join(', ') ?? '',
     languages: metadata?.languages.join(', ') ?? '',
-    screenshotUrls: metadata?.screenshotUrls.join('\n') ?? '',
     ageRating: metadata?.ageRating ?? '',
     supportEmail: metadata?.supportEmail ?? '',
     website: metadata?.website ?? '',
-    iconUrl: metadata?.iconUrl ?? '',
-    coverUrl: metadata?.coverUrl ?? '',
-    bannerUrl: metadata?.bannerUrl ?? '',
-    trailerUrl: metadata?.trailerUrl ?? '',
   })
   type Key = keyof typeof form.data
   const errorFor = (key: Key) =>
@@ -239,7 +240,6 @@ export function ProjectEditor({ project }: { project?: Project }) {
       genres: splitValues(values.genres, /[,\n]/),
       platforms: splitValues(values.platforms, /[,\n]/),
       languages: splitValues(values.languages, /[,\n]/),
-      screenshotUrls: splitValues(values.screenshotUrls, /\n/),
     }))
     if (project) form.patch(projectHref(project.id), { preserveScroll: true })
     else form.post(root + '/projects')
@@ -248,6 +248,7 @@ export function ProjectEditor({ project }: { project?: Project }) {
     <>
       <Heading title={project ? 'Інформація про проєкт' : 'Створити проєкт'}>
         {project && <ProjectBadge status={project.status} />}
+        {project && <ActionLink href={projectHref(project.id, 'media')}>Медіафайли</ActionLink>}
       </Heading>
       {locked && (
         <Alert
@@ -287,30 +288,15 @@ export function ProjectEditor({ project }: { project?: Project }) {
           </Card>
           <Card title="Каталог і контакти">
             <div className="dc-grid dc-two">
-              {lists.slice(0, 3).map(([key, label]) => input(key, label, { extra: 'Через кому' }))}
-              {optionalFields.slice(0, 3).map(([key, label]) => input(key, label))}
+              {lists.map(([key, label]) => input(key, label, { extra: 'Через кому' }))}
+              {optionalFields.map(([key, label]) => input(key, label))}
             </div>
           </Card>
-          <Card
-            title="Медіа"
-            extra={
-              !locked && (
-                <Button
-                  onClick={() => void message.info({ key: 'in-progress', content: inProgress })}
-                >
-                  Завантажити файли
-                </Button>
-              )
-            }
-          >
-            <div className="dc-grid dc-two">
-              {optionalFields.slice(3).map(([key, label]) => input(key, label))}
-            </div>
-            {input('screenshotUrls', 'Посилання на скриншоти', {
-              lines: 3,
-              extra: 'Одне посилання на рядок, до 8 скриншотів.',
-            })}
-          </Card>
+          {!project && (
+            <Typography.Text type="secondary">
+              Іконку, обкладинку та інші файли можна додати після створення чернетки.
+            </Typography.Text>
+          )}
           {!locked && (
             <div className="dc-actions">
               <Button type="primary" htmlType="submit" loading={form.processing}>
@@ -332,6 +318,7 @@ export function ProjectSummary({ project }: { project: Project }) {
     <>
       <Heading title={project.name} subtitle={project.metadata.summary}>
         <ActionLink href={projectHref(project.id, 'store')}>Інформація</ActionLink>
+        <ActionLink href={projectHref(project.id, 'media')}>Медіафайли</ActionLink>
         <ActionLink href={projectHref(project.id, 'publication')} type="primary">
           Публікація
         </ActionLink>

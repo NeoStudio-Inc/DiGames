@@ -106,6 +106,46 @@
   align-items: start;
   gap: 16px;
 }
+.dc-media-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr));
+  gap: 14px;
+}
+.dc-media-tile {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+  margin: 0;
+}
+.dc-media-image,
+.dc-media-empty,
+.dc-media-video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-radius: 8px;
+  background: var(--dc-canvas);
+  object-fit: contain;
+}
+.dc-media-empty {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 7px;
+  color: var(--dc-muted);
+  border: 1px dashed var(--dc-border);
+}
+.dc-media-trailer {
+  width: min(100%, 640px);
+  margin-block: 10px;
+}
+.dc-review-history-item {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--dc-border);
+}
+.dc-review-history-item p {
+  margin: 5px 0 0;
+}
 @media (min-width: 1100px) {
   .dc-review-layout {
     grid-template-columns: minmax(0, 1fr) minmax(275px, 30%);

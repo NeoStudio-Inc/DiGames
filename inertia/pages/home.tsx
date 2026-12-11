@@ -299,15 +299,26 @@ export default function Home({ projects, selected, search, page, lastPage }: Pro
                       Сайт проєкту <ExternalLink size={15} />
                     </a>
                   )}
-                  {selected.metadata.trailerUrl && (
-                    <a href={selected.metadata.trailerUrl} target="_blank" rel="noreferrer">
-                      Трейлер <ExternalLink size={15} />
-                    </a>
-                  )}
+                  {selected.metadata.trailerUrl &&
+                    !selected.metadata.trailerUrl.startsWith('/project-media/') && (
+                      <a href={selected.metadata.trailerUrl} target="_blank" rel="noreferrer">
+                        Трейлер <ExternalLink size={15} />
+                      </a>
+                    )}
                   <button type="button" onClick={() => setNotice(true)}>
                     <Heart size={15} /> До обраного
                   </button>
                 </div>
+                {selected.metadata.trailerUrl?.startsWith('/project-media/') && (
+                  <video
+                    className="sf-project-trailer"
+                    src={selected.metadata.trailerUrl}
+                    controls
+                    playsInline
+                    preload="metadata"
+                    aria-label="Трейлер проєкту"
+                  />
+                )}
                 {selected.metadata.screenshotUrls.length > 0 && (
                   <div className="sf-real-gallery">
                     {selected.metadata.screenshotUrls.map((src, index) => (

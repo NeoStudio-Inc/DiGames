@@ -14,6 +14,7 @@ import router from '@adonisjs/core/services/router'
 const Storefront = () => import('#controllers/storefront_controller')
 const Projects = () => import('#controllers/projects_controller')
 const ProjectModeration = () => import('#controllers/project_moderation_controller')
+const ProjectMedia = () => import('#controllers/project_media_controller')
 
 router.get('/', [Storefront, 'index']).as('home')
 for (const section of [
@@ -34,6 +35,10 @@ for (const section of [
   router.get('/' + section, [Storefront, 'index']).as('storefront.' + section)
 }
 router.get('/catalog/:project', [Storefront, 'index']).as('storefront.project')
+router
+  .get('/project-media/:id/:filename', [ProjectMedia, 'show'])
+  .where('id', router.matchers.number())
+  .as('project_media.show')
 router.on('/developers').renderInertia('developers', {}).as('developers')
 
 router
@@ -72,6 +77,13 @@ router
       .as('developer_console.transition')
     router.get('/moderation/projects', [ProjectModeration, 'index']).as('moderation.projects')
     router
+      .get('/moderation/projects/history', [ProjectModeration, 'index'])
+      .as('moderation.history')
+    router
+      .get('/moderation/projects/history/:reviewId', [ProjectModeration, 'index'])
+      .where('reviewId', router.matchers.number())
+      .as('moderation.history_review')
+    router
       .get('/moderation/projects/:reviewId', [ProjectModeration, 'index'])
       .where('reviewId', router.matchers.number())
       .as('moderation.review')
@@ -79,6 +91,14 @@ router
       .post('/moderation/projects/:reviewId/decision', [ProjectModeration, 'decide'])
       .where('reviewId', router.matchers.number())
       .as('moderation.decide')
+    router
+      .post('/developers/console/projects/:id/media', [ProjectMedia, 'store'])
+      .where('id', router.matchers.number())
+      .as('project_media.store')
+    router
+      .delete('/developers/console/projects/:id/media', [ProjectMedia, 'remove'])
+      .where('id', router.matchers.number())
+      .as('project_media.remove')
     router.post('logout', [controllers.Session, 'destroy'])
   })
   .use(middleware.auth())

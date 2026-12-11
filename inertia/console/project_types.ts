@@ -42,6 +42,7 @@ export type Review = {
   decidedAt: string | null
 }
 export type ModerationReview = Review & {
+  projectId: number
   snapshot: Pick<Project, 'name' | 'slug' | 'kind' | 'metadata'>
   owner: string
   reviewer: string | null

@@ -151,6 +151,12 @@
   object-fit: cover;
   border-radius: 8px;
 }
+.sf-project-trailer {
+  width: min(100%, 720px);
+  aspect-ratio: 16 / 9;
+  border-radius: 10px;
+  background: #0d1931;
+}
 .sf-real-empty {
   padding: 42px 18px;
   border: 1px dashed var(--dg-line);
