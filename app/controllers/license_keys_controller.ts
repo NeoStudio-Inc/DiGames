@@ -22,6 +22,8 @@ export async function listKeys(projectId: number) {
   const rows = await db
     .from('license_keys as key')
     .join('license_key_batches as batch', 'batch.id', 'key.batch_id')
+    .leftJoin('product_licenses as license', 'license.id', 'key.license_id')
+    .leftJoin('users as buyer', 'buyer.id', 'license.user_id')
     .where('batch.project_id', projectId)
     .select(
       'key.id',
@@ -32,37 +34,59 @@ export async function listKeys(projectId: number) {
       'batch.name',
       'batch.purpose',
       'batch.active_until',
-      'batch.license_days'
+      'batch.license_days',
+      'batch.created_at as batch_created_at',
+      'buyer.id as buyer_id',
+      'buyer.full_name as buyer_name'
     )
     .orderBy('key.id', 'desc')
+
   const requests = await db
     .from('license_revocation_requests as req')
-    .join('license_keys as key', 'key.id', 'req.key_id')
-    .join('license_key_batches as batch', 'batch.id', 'key.batch_id')
-    .where('batch.project_id', projectId)
-    .select('req.key_id', 'req.id', 'req.status')
+    .leftJoin('license_keys as key', 'key.id', 'req.key_id')
+    .leftJoin('license_key_batches as batch', 'batch.id', 'key.batch_id')
+    .where((query) => query.where('req.project_id', projectId).orWhere('batch.project_id', projectId))
+    .select('req.key_id', 'req.license_id', 'req.id', 'req.status')
     .orderBy('req.id', 'asc')
-  const latest = new Map(
-    requests.map((row) => [Number(row.key_id), { id: Number(row.id), status: String(row.status) }])
-  )
-  return rows.map((row) => ({
-    id: Number(row.id),
-    masked: 'DG-•••••-•••••-•••••-' + row.suffix,
-    batch: String(row.name),
-    purpose: String(row.purpose),
-    activatedAt: row.activated_at ? fromSqlTime(row.activated_at).toISO() : null,
-    activeUntil: row.active_until ? fromSqlTime(row.active_until).toISO() : null,
-    licenseId: row.license_id ? String(row.license_id) : null,
-    licenseDays: row.license_days ? Number(row.license_days) : null,
-    request: latest.get(Number(row.id)) ?? null,
-    status: row.revoked_at
-      ? 'revoked'
-      : row.license_id
-        ? 'activated'
-        : row.active_until && fromSqlTime(row.active_until) <= DateTime.utc()
-          ? 'expired'
-          : 'unused',
-  }))
+
+  const byKey = new Map<number, { id: number; status: string }>()
+  const byLicense = new Map<string, { id: number; status: string }>()
+  for (const row of requests) {
+    const info = { id: Number(row.id), status: String(row.status) }
+    if (row.key_id) byKey.set(Number(row.key_id), info)
+    if (row.license_id) byLicense.set(String(row.license_id), info)
+  }
+
+  return rows.map((row) => {
+    const keyId = Number(row.id)
+    const licenseId = row.license_id ? String(row.license_id) : null
+    const buyerId = row.buyer_id ? Number(row.buyer_id) : null
+    return {
+      id: keyId,
+      masked: 'DG-•••••-•••••-•••••-' + row.suffix,
+      batch: String(row.name),
+      purpose: String(row.purpose),
+      createdAt: fromSqlTime(row.batch_created_at).toISO()!,
+      activatedAt: row.activated_at ? fromSqlTime(row.activated_at).toISO() : null,
+      activeUntil: row.active_until ? fromSqlTime(row.active_until).toISO() : null,
+      licenseId,
+      licenseDays: row.license_days ? Number(row.license_days) : null,
+      buyerId,
+      buyerName: row.buyer_name
+        ? String(row.buyer_name)
+        : buyerId
+          ? `Гравець #${buyerId}`
+          : null,
+      request: byKey.get(keyId) ?? (licenseId ? byLicense.get(licenseId) : undefined) ?? null,
+      status: row.revoked_at
+        ? 'revoked'
+        : licenseId
+          ? 'activated'
+          : row.active_until && fromSqlTime(row.active_until) <= DateTime.utc()
+            ? 'expired'
+            : 'unused',
+    }
+  })
 }
 
 export default class LicenseKeysController {
@@ -70,15 +94,17 @@ export default class LicenseKeysController {
     const user = auth.getUserOrFail()
     const input = await request.validateUsing(batchInput)
     const keys = await db.transaction(async (trx) => {
-      const account = await trx.from('users').where('id', user.id).forUpdate().firstOrFail()
-      if (!Number(account.commercial_verified))
-        throw new Exception('Потрібна комерційна верифікація.', { status: 403 })
       const project = await Project.query({ client: trx })
         .where('id', params.id)
         .where('ownerId', user.id)
-        .where('distribution', 'paid')
         .forUpdate()
         .firstOrFail()
+      if (project.distribution !== 'paid') {
+        throw new Exception(
+          'Генерація ліцензійних ключів доступна лише для платних проєктів.',
+          { status: 403 }
+        )
+      }
       const now = DateTime.utc()
       const [batchId] = await trx.table('license_key_batches').insert({
         project_id: project.id,

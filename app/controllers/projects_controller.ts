@@ -16,6 +16,7 @@ import ProjectRelease from '#models/project_release'
 import { listOAuthClients } from '#controllers/dgames_id_controller'
 import { listKeys } from '#controllers/license_keys_controller'
 import UserReview from '#models/user_review'
+import { listProjectLicenses, listProjectUsers } from '#services/project_audience'
 import { cleanupSupersededProjectMedia } from '#services/project_media'
 import {
   createProjectValidator,
@@ -97,7 +98,7 @@ function clearedPublishedColumns() {
 export default class ProjectsController {
   async console({ auth, inertia, params, request }: HttpContext) {
     const owner = auth.getUserOrFail()
-    const route = request.url().replace(/\/$/, '')
+    const route = request.url().split('?')[0].replace(/\/$/, '')
     const projects = await Project.query().where('ownerId', owner.id).orderBy('updatedAt', 'desc')
     const project = params.id ? projects.find((item) => item.id === Number(params.id)) : undefined
     const reviews = project
@@ -110,9 +111,14 @@ export default class ProjectsController {
           .orderBy('createdAt', 'desc')
       : []
     const releases =
-      project && request.url().replace(/\/$/, '').endsWith('/versions')
+      project && route.endsWith('/versions')
         ? await ProjectRelease.query().where('projectId', project.id).orderBy('id', 'desc')
         : []
+    const projectLicenses =
+      project && route.endsWith('/licenses') ? await listProjectLicenses(project.id) : null
+    const projectUsers =
+      project && route.endsWith('/users') ? await listProjectUsers(project.id) : null
+
     return inertia.render('developer_console', {
       projects: projects.map((item) => item.forDeveloper()),
       project: project?.forDeveloper() ?? null,
@@ -127,10 +133,9 @@ export default class ProjectsController {
       oauthClients:
         project && route.endsWith('/dgames-id') ? await listOAuthClients(project.id) : [],
       licenseKeys: project && route.endsWith('/license-keys') ? await listKeys(project.id) : [],
-      canGenerateKeys: !!(
-        project?.distribution === 'paid' &&
-        (await db.from('users').where('id', owner.id).where('commercial_verified', true).first())
-      ),
+      canGenerateKeys: project?.distribution === 'paid',
+      projectLicenses,
+      projectUsers,
     })
   }
 
