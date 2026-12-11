@@ -167,8 +167,9 @@ export default function Home({ projects, selected, search, page, lastPage }: Pro
   }
   return (
     <div
-      className={selected ? 'dg-page sf-page sf-graphite' : 'dg-page sf-page'}
-      style={selected ? graphiteStyle(graphiteColors(dark)) : undefined}
+      className="dg-page sf-page sf-graphite"
+      data-theme={dark ? 'dark' : 'light'}
+      style={graphiteStyle(graphiteColors(dark))}
       lang="uk"
     >
       <Head title={selected ? selected.name + ' · Дігеймс' : 'Дігеймс · Ігри та застосунки'}>
@@ -399,7 +400,7 @@ export default function Home({ projects, selected, search, page, lastPage }: Pro
             {path === '/' && projects[0] && (
               <Link className="sf-real-feature" href={href(projects[0])}>
                 <ProjectCover project={projects[0]} featured />
-                <div>
+                <div className="sf-feature-labels">
                   <span>
                     {kindLabels[projects[0].kind]} · {projects[0].metadata.category}
                   </span>
