@@ -254,6 +254,14 @@ function ConsoleFrame({
             menu={{
               items: [
                 { key: 'account', label: user, disabled: true },
+                ...(props.user?.isModerator && !moderation
+                  ? [
+                      {
+                        key: 'moderation',
+                        label: <Link href="/moderation/projects">Консоль модерації</Link>,
+                      },
+                    ]
+                  : []),
                 {
                   key: 'site',
                   label: <Link href="/">Перейти на Дігеймс</Link>,

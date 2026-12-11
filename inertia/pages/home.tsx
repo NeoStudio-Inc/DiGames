@@ -133,6 +133,7 @@ export default function Home({ projects, selected, search, page, lastPage }: Pro
       <form
         className="sf-real-search"
         role="search"
+        aria-label={inHeader ? 'Пошук у шапці' : 'Пошук у каталозі'}
         onSubmit={(event) => {
           event.preventDefault()
           setSearchOpen(false)
@@ -143,6 +144,8 @@ export default function Home({ projects, selected, search, page, lastPage }: Pro
         <input
           ref={inHeader ? input : undefined}
           className="sf-real-search-input"
+          type="search"
+          name="q"
           aria-label="Знайти гру або застосунок"
           placeholder="Знайти гру або застосунок…"
           value={q}
@@ -214,6 +217,7 @@ export default function Home({ projects, selected, search, page, lastPage }: Pro
                 </summary>
                 <div>
                   <Link href="/developers/console">Кабінет розробника</Link>
+                  {user.isModerator && <Link href="/moderation/projects">Консоль модерації</Link>}
                   <button type="button" onClick={() => setNotice(true)}>
                     Профіль
                   </button>
