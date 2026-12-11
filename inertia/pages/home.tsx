@@ -13,8 +13,10 @@ import {
   ShoppingBag,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import type { CSSProperties } from 'react'
 import { inProgress, kindLabels, type PublicProject } from '~/console/project_types'
 import { graphiteColors, graphiteStyle } from '~/components/graphite_theme'
+import { coverAccent } from '~/storefront/cover_accent'
 import { ProjectDetail } from '~/storefront/project_detail'
 import { Brand } from '~/storefront/ui'
 import '../css/developers.css'
@@ -71,25 +73,17 @@ const accessoryActions = [
   ['Кошик', ShoppingBag],
 ] as const
 
-function ProjectCover({
-  project,
-  featured = false,
-}: {
-  project: PublicProject
-  featured?: boolean
-}) {
-  const source = featured
-    ? project.metadata.bannerUrl || project.metadata.coverUrl
-    : project.metadata.coverUrl
+function ProjectCover({ project }: { project: PublicProject }) {
+  const source = project.metadata.coverUrl
   const Icon = project.kind === 'game' ? Gamepad2 : Monitor
   return (
-    <div className={'sf-cover sf-real-cover' + (featured ? ' sf-real-feature-cover' : '')}>
-      <Icon aria-hidden size={featured ? 84 : 60} strokeWidth={1.15} />
+    <div className="sf-cover sf-real-cover">
+      <Icon aria-hidden size={32} strokeWidth={1.4} />
       {source && (
         <img
           src={source}
           alt=""
-          loading={featured ? 'eager' : 'lazy'}
+          loading="lazy"
           referrerPolicy="no-referrer"
           onError={(event) => {
             event.currentTarget.hidden = true
@@ -100,9 +94,57 @@ function ProjectCover({
   )
 }
 
-function Cards({ projects }: { projects: PublicProject[] }) {
+function FeaturedProject({ project }: { project: PublicProject }) {
+  const { metadata } = project
+  const [source, setSource] = useState(metadata.bannerUrl || metadata.coverUrl)
+  const [art, setArt] = useState<{ color: string | null; wide: boolean }>({
+    color: null,
+    wide: false,
+  })
+  const Icon = project.kind === 'game' ? Gamepad2 : Monitor
+
+  return (
+    <Link
+      className="sf-real-feature"
+      href={href(project)}
+      data-wide-art={art.wide || undefined}
+      style={art.color ? ({ '--sf-feature-accent': art.color } as CSSProperties) : undefined}
+    >
+      <div className="sf-feature-artwork" aria-hidden>
+        {source ? (
+          <img
+            key={source}
+            src={source}
+            alt=""
+            fetchPriority="high"
+            referrerPolicy="no-referrer"
+            onLoad={({ currentTarget: image }) =>
+              setArt({
+                color: coverAccent(image),
+                wide: image.naturalWidth >= image.naturalHeight * 1.6,
+              })
+            }
+            onError={() => setSource(source !== metadata.coverUrl ? metadata.coverUrl : null)}
+          />
+        ) : (
+          <Icon size={72} strokeWidth={1.2} />
+        )}
+      </div>
+      <div className="sf-feature-labels">
+        <span>{[kindLabels[project.kind], metadata.category].filter(Boolean).join(' · ')}</span>
+        <h3>{project.name}</h3>
+        {metadata.summary && <p>{metadata.summary}</p>}
+      </div>
+      <span className="sf-feature-arrow" aria-hidden>
+        <ArrowRight size={20} />
+      </span>
+    </Link>
+  )
+}
+
+function Cards({ projects, compact = false }: { projects: PublicProject[]; compact?: boolean }) {
   return projects.length ? (
-    <div className="sf-project-grid">
+    <div className={compact ? 'sf-recent-projects' : 'sf-project-grid'}>
       {projects.map((project) => (
         <article key={project.slug} className="sf-card">
           <Link className="sf-card-link" href={href(project)}>
@@ -115,6 +157,7 @@ function Cards({ projects }: { projects: PublicProject[] }) {
               <p>{project.metadata.summary}</p>
               <small>{project.metadata.studio}</small>
             </div>
+            {compact && <ArrowRight className="sf-recent-arrow" size={18} aria-hidden />}
           </Link>
         </article>
       ))}
@@ -330,19 +373,18 @@ export default function Home({ projects, selected, search, page, lastPage }: Pro
               )}
             </div>
             {path === '/' && projects[0] && (
-              <Link className="sf-real-feature" href={href(projects[0])}>
-                <ProjectCover project={projects[0]} featured />
-                <div className="sf-feature-labels">
-                  <span>
-                    {kindLabels[projects[0].kind]} · {projects[0].metadata.category}
-                  </span>
-                  <h3>{projects[0].name}</h3>
-                  <p>{projects[0].metadata.summary}</p>
-                </div>
-              </Link>
+              <FeaturedProject
+                key={[
+                  projects[0].slug,
+                  projects[0].metadata.bannerUrl,
+                  projects[0].metadata.coverUrl,
+                ].join('|')}
+                project={projects[0]}
+              />
             )}
             {(path !== '/' || projects.length !== 1) && (
               <Cards
+                compact={path === '/'}
                 projects={path === '/' && projects.length > 1 ? projects.slice(1, 9) : projects}
               />
             )}
